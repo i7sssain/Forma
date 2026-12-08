@@ -1,6 +1,6 @@
 // Builds Forma as an installable web app (Safari → Share → Add to Home Screen) for GitHub Pages.
 //
-//   node scripts/build-web-app.mjs [outDir] [basePath]      defaults: dist-web /forma
+//   node scripts/build-web-app.mjs [outDir] [basePath]      defaults: dist-web /Forma
 //
 // The iPhone app is built with EAS instead (see README). The web app keeps data in the
 // browser on the device and has no Apple Health, reminders or barcode camera.
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const out = path.resolve(process.argv[2] || 'dist-web');
-const base = (process.argv[3] || '/forma').replace(/\/$/, '');
+const base = (process.argv[3] || '/Forma').replace(/\/$/, '');
 const BRAND = '#F2542D';
 
 fs.rmSync(out, { recursive: true, force: true });

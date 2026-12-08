@@ -141,7 +141,7 @@ Run `npx eas-cli@latest build --profile development-simulator --platform ios`. H
 A reduced version of Forma also runs as a web app. You open it in Safari and add it to the Home Screen; it is published with GitHub Pages:
 
 ```bash
-npm run build:web-app            # → dist-web/, built for https://<user>.github.io/forma/
+npm run build:web-app            # → dist-web/, built for https://<user>.github.io/Forma/ (repository name, case-sensitive)
 ```
 
 Push the contents of `dist-web/` to the `gh-pages` branch, and set **Settings → Pages** to deploy from that branch. Then:
