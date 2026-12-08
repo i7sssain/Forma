@@ -9,12 +9,22 @@
       "@/assets/*": [
         "./assets/*"
       ]
-    }
+    },
+    "resolveJsonModule": true,
+    "types": [
+      "jest"
+    ]
   },
   "include": [
     "**/*.ts",
     "**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "supabase/functions/food-search",
+    "supabase/functions/delete-account",
+    "e2e"
   ]
 }

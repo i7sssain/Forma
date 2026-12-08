@@ -1,0 +1,143 @@
+# Forma: testing report
+
+Date of run: 8 December 2026. All results below come from runs in this repository's build environment, a Linux container with no Mac, no iPhone and no Supabase cloud project. Section 6 covers what that means for coverage.
+
+## Summary
+
+| Layer | Result |
+|---|---|
+| TypeScript (`tsc --noEmit`) | ✅ no errors |
+| ESLint, including the React Compiler rules (`expo lint`) | ✅ no errors or warnings |
+| Unit tests (Jest) | ✅ **52 / 52** passed in 5 suites |
+| Database tests on PostgreSQL 16 with all migrations | ✅ **29 / 29** passed |
+| End-to-end journeys (Playwright, web build of the app) | ✅ **15 / 15** checks passed, 0 console errors |
+| iOS native project generation (`expo prebuild -p ios`) | ✅ generated. HealthKit entitlement, usage strings and privacy manifest present |
+| Build on EAS / install on a physical iPhone | ⏳ **not run here**: needs your Apple Developer and Expo accounts (see README §4) |
+| Live USDA / Open Food Facts calls | ⏳ **not run here**: the container's network policy blocks both hosts (HTTP 403 from the proxy) |
+| Real Supabase sign-up / email confirmation | ⏳ **not run here**: no Supabase project exists for this build |
+
+## 1. Critical journeys (end to end)
+
+**Script:** `e2e/journeys.cjs`.
+
+**Target:** the exported web build (`expo export -p web`) in Chromium at iPhone size (393 × 852 pt).
+
+**Setup:**
+- The app runs in on-device mode. That is the same offline-first store, maths and screens the iPhone build uses.
+- The food search calls are answered by a **test fixture**, clearly labelled "(test fixture)" in the food name. It uses USDA's published values for cooked, skinless chicken breast: 165 kcal, 31 g protein, 0 g carbohydrate and 3.6 g fat per 100 g. This keeps the maths check deterministic and works around the blocked network.
+- The fixture lives only in the test file. The app contains no hard-coded foods.
+
+**Screenshots:** in [`docs/screenshots`](screenshots). Machine-readable results are in [`docs/e2e-results.json`](e2e-results.json).
+
+| # | Journey step (from the brief) | Check | Result |
+|---|---|---|---|
+| 1 | Create an account | Cold start shows Welcome → "Use without an account" → onboarding | ✅ |
+| 2 | Onboarding / goal | Male, born 15 Jun 1994, 180 cm, 80 kg, moderate activity, maintain. Expected Mifflin–St Jeor BMR 1,770 and TDEE 2,743.5; the app shows **2,740** (rounded to 10) | ✅ |
+| 3 | Set a calorie goal | Profile → Nutrition targets → 2,000 kcal (150 P / 200 C / 67 F) → Save. Today shows target **2,000 kcal** and remaining **2,000** | ✅ |
+| 4 | Search "chicken breast" | Result appears, labelled **USDA** | ✅ |
+| 5 | Add 150 g to lunch, verify the maths | Detail shows **248 kcal** (247.5), **46.5 g P, 0 g C, 5.4 g F**; adds to Lunch | ✅ |
+| 6 | Diary and dashboard | Today shows consumed **248 kcal**, remaining **1,752**, and protein 46.5 g; the entry is in Lunch | ✅ |
+| 7 | Reopen the app | Full page reload: the entry is still in Lunch, and consumed is still 248 kcal | ✅ |
+| 8 | Log bench press | Empty workout → add "Barbell Bench Press - Medium Grip" → 3 sets of 60 kg × 8 → complete each (rest timer starts) | ✅ |
+| 9 | Finish | Summary shows **1,440 kg** volume (3 × 60 × 8), 3 sets, 24 reps | ✅ |
+| 10 | Workout history | Workouts tab lists the session; the detail shows the three 60 kg × 8 sets and 1,440 kg | ✅ |
+| 11 | Record weight, charts update | Log 80.4 kg yesterday and 79.6 kg today. The trend weight updates, and both the Progress card chart and the Weight screen chart draw the new points | ✅ |
+| 12 | Arabic | Profile → Preferences → العربية: the document switches to `dir="rtl"` and the UI shows Arabic | ✅ |
+
+### Arithmetic used by the checks
+
+- 150 g chicken = 1.5 × (165 kcal, 31 g, 0 g, 3.6 g) = **247.5 kcal, 46.5 g P, 0 g C, 5.4 g F**.
+- Remaining = 2,000 − 248 = **1,752**. Consumed is rounded to whole calories first, so the numbers on screen add up (see bug 4).
+- BMR = 10 × 80 + 6.25 × 180 − 5 × 32 + 5 = **1,770**. TDEE = 1,770 × 1.55 = **2,743.5**.
+- Bench volume = 3 × 60 kg × 8 = **1,440 kg**.
+
+The same 15 checks also pass against the Home Screen web-app build (`npm run build:web-app`), served under `/forma/` the way GitHub Pages serves it.
+
+## 2. Unit tests (52)
+
+| Suite | Tests | What it covers |
+|---|---|---|
+| `nutrition.test.ts` | 12 | Portion scaling (g, oz, servings, ml/tsp/tbsp/cup only for liquids), unknown optional nutrients stay unknown, totals, recipe per-serving division, macro split sums to 100 %, label validation (impossible labels, calorie/macro mismatch) |
+| `goals.test.ts` | 8 | Mifflin–St Jeor male/female reference cases, deficit/surplus from weekly pace (7,700 kcal/kg), maintenance, minimum-calorie floor (reported, not silent), protein reference weight, percentage split |
+| `training-stats.test.ts` | 14 | Epley 1RM, session totals, incomplete sets ignored, PR detection, warm-up ramp, same-day weight means, 7-day rolling average, slope, weekly rate shown only with enough data, date helpers, Arabic-Indic digits, kg/lb round trip, UUIDv5 ids (checked against the RFC 4122 reference) |
+| `sync-and-search.test.ts` | 11 | Sync merge (last write wins, timestamps compared as instants, unsent local edits protected, server deletes), word-order-independent exercise search, parsing of Supabase email links (implicit tokens, PKCE code, expired-link errors) |
+| `i18n.test.ts` | 7 | Every translation key used in the code exists in English and Arabic, including keys built at runtime (meals, muscles, equipment, units, …); all six Arabic plural forms; `{{placeholders}}` match; no unused strings |
+
+## 3. Database tests (29)
+
+**Script:** `supabase/tests/rls_test.sql`, run by `npm run db:test`. It starts PostgreSQL 16, applies stubs for Supabase's `auth`/`storage` schemas, then applies every migration and runs the tests as two different users.
+
+- **Account setup:** the auth trigger creates the user's `users` and `user_profiles` rows.
+- **Isolation:**
+  - User B cannot read user A's food entries, custom foods, workouts, sets, body measurements, profile or photos.
+  - B cannot update or delete A's rows or photos.
+- **Writes as another user are blocked:**
+  - B cannot insert rows owned by A, or attach children to A's parent rows.
+  - B cannot reference A's private food or upload into A's photo folder.
+  - B cannot transfer ownership of a row.
+- **Shared data:** the built-in exercise library is readable, but users cannot create shared catalogue rows.
+- **Anonymous clients** have no table access.
+- **Constraints:** negative calories, an invalid meal and an implausible body weight are rejected, as are duplicate HealthKit imports.
+- **Sync semantics:**
+  - A retried upsert does not create duplicates.
+  - A stale write is ignored (last write wins).
+- **Account deletion:** deleting an account removes all of that user's data.
+
+## 4. Bugs found by this round of testing (all fixed)
+
+| # | Bug | Fix |
+|---|---|---|
+| 1 | A fresh install opened **Sign in** instead of **Welcome**, and a cold start could leave a duplicate Welcome screen underneath | The guarded route groups now use `Stack.Protected redirectTo`, which sends the user to the right screen for their state. Signed-out deep links also land on Welcome |
+| 2 | Number fields placed side by side (birth date, macro targets, set weight/reps) overflowed their boxes. In the active workout this pushed the page sideways | Inputs can now shrink (`minWidth: 0`) |
+| 3 | Exercise search needed the exact phrase: "bench press medium" found nothing | Search now matches all words in any order (unit-tested) |
+| 4 | Today could show consumed **248** and remaining **1,753**, which don't add up to 2,000, because each number was rounded separately | Consumed is rounded once and remaining is computed from it |
+| 5 | The weight chart on the Progress tab stayed blank after the second weigh-in until the app was reopened. The chart's width was only measured once a chart had first been drawn | Charts measure their width in the empty state too (now checked by the E2E). The card also uses daily averages, like the Weight screen |
+| 6 | Sync compared server timestamps (`+00:00`, microseconds) with local ones (`Z`) as text, so a newer server row could be ignored | Timestamps are compared as instants (unit-tested) |
+| 7 | Password-reset emails opened the app but could not finish the reset; sign-up confirmation didn't sign the user in | Added the `forma://auth-callback` screen: it completes the session from the email link, then asks for the new password when resetting. The link parser is unit-tested; on-device mode shows a clear "not configured" message |
+
+## 5. Security checks
+
+- **Row Level Security** is enabled on every table; section 3 tests it with two users.
+- **Photos** are stored in a private bucket under the owner's folder, and the app opens them through 60-second signed URLs. Before upload, a copy is kept in the app's private documents folder. Nothing is public.
+- **Secrets:**
+  - The USDA key and the service role exist only as Supabase secrets.
+  - The app bundle contains only the public anon key.
+  - `.env` is git-ignored.
+  - Auth tokens are stored with `expo-secure-store` (Keychain): the session is encrypted with a key kept in the Keychain.
+- **Health data** is requested only when the user turns on Apple Health, and only for the data types they choose.
+- **Calorie target:** it changes only when the user taps Save on Nutrition targets. Suggested values are shown separately.
+
+## 6. What was not tested here, and how to test it on your iPhone
+
+The container has no macOS, no iOS device and no Supabase project. Its network policy blocks api.nal.usda.gov and world.openfoodfacts.org. These items therefore still need checking on a real device after you follow README §3–4:
+
+1. **Cloud account:**
+   - Create an account and confirm the email on the iPhone. The link should open Forma and sign you in.
+   - Log food, then sign in on a second device or after reinstalling, and check the data syncs.
+   - Try a password reset from the email link.
+2. **Live food search and barcode scanning:**
+   - Search "chicken breast" with real USDA and Open Food Facts data.
+   - Scan a packaged product's barcode, and check the camera permission prompt appears.
+3. **Apple Health:** turn it on in Profile → Apple Health and check the permission sheet lists only the chosen types. Steps, active energy and weight should then appear on Today and Progress.
+4. **Notifications:** check that the rest-timer alert appears on the lock screen and that meal and weigh-in reminders arrive.
+5. **Progress photos:**
+   - Take or choose a photo and check it appears.
+   - With an account, check it uploads, and that the Supabase dashboard shows it in the private bucket under your user id.
+6. **Offline:** turn on Airplane Mode, log food and a workout, then turn it off. The sync indicator should return to "Up to date".
+7. **Native RTL:** switch to Arabic. The app restarts in right-to-left layout; check that the tab bar and back chevrons are mirrored.
+
+### Web-preview limitations (they do not affect the iPhone app)
+
+The E2E runs the web build only because it can be driven automatically on Linux. Two cosmetic differences appear in the web screenshots:
+- The tab bar floats over the top of the screen; iOS uses the native bottom tab bar.
+- Back chevrons are not mirrored after a live language switch; on iOS, RTL is applied at app start.
+
+## 7. How to rerun
+
+```bash
+npm run typecheck && npm run lint && npm test
+npm run db:test                                   # needs PostgreSQL 16 binaries (PGBIN=/path/to/bin)
+npm run export:web
+node e2e/serve.mjs dist-web 8089 &
+npm run e2e -- http://localhost:8089              # screenshots → docs/screenshots
+```

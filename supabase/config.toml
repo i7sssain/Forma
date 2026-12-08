@@ -1,0 +1,27 @@
+# Minimal Supabase CLI config. `supabase init` would generate a fuller file; these are the
+# settings this project relies on.
+project_id = "forma"
+
+[api]
+enabled = true
+schemas = ["public", "storage"]
+
+[auth]
+enabled = true
+site_url = "forma://"
+additional_redirect_urls = ["forma://auth-callback"]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[functions.food-search]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
