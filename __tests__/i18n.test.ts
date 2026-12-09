@@ -68,6 +68,7 @@ const DYNAMIC: string[] = [
   ...['fruits', 'vegetables', 'meat', 'dairy', 'grains', 'snacks', 'beverages', 'restaurant', 'arabic'].map((c) => `food.category.${c}`),
   ...['weight_kg', 'body_fat_pct', 'waist_cm', 'chest_cm', 'arms_cm', 'thighs_cm', 'hips_cm', 'neck_cm'].map((m) => `measurements.${m}`),
   ...['protein', 'carbs', 'fat'].flatMap((k) => [`macros.${k}`, `macros.${k}Short`]),
+  ...['empty', 'no_block', 'bad_json', 'nothing'].map((e) => `claude.errors.${e}`),
 ];
 
 const vars = (s: string) => [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();

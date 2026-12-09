@@ -133,6 +133,7 @@ export default function WorkoutsTab() {
 
       <Section>
         <Row icon="book" title={t('workouts.exerciseLibrary')} chevron onPress={() => router.push({ pathname: '/workout/exercises', params: { mode: 'browse' } })} />
+        <Row icon="sparkles" title={t('claude.entry')} subtitle={t('claude.entryHint')} chevron onPress={() => router.push('/claude')} testID="workouts-add-claude" />
         <Row icon="history" title={t('workouts.history')} chevron onPress={() => router.push('/workout/history')} />
         <Row icon="chart" title={t('analytics.title')} chevron onPress={() => router.push({ pathname: '/progress/analytics', params: { section: 'training' } })} />
       </Section>

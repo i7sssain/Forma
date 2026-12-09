@@ -69,6 +69,8 @@ const ICONS = {
   download: ['square.and.arrow.down', 'download'],
   superset: ['link.circle.fill', 'link'],
   note: ['note.text', 'sticky_note_2'],
+  sparkles: ['sparkles', 'auto_awesome'],
+  paste: ['doc.on.clipboard', 'content_paste'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

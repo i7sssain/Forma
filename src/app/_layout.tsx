@@ -114,6 +114,7 @@ export default function RootLayout() {
               <Stack.Screen name="progress/measurements" options={{ title: t('progress.measurements') }} />
               <Stack.Screen name="progress/photos" options={{ title: t('progress.photos') }} />
               <Stack.Screen name="progress/analytics" options={{ title: t('analytics.title') }} />
+              <Stack.Screen name="claude" options={{ ...modal, title: t('claude.title') }} />
               <Stack.Screen name="water" options={{ ...modal, title: t('water.title') }} />
               <Stack.Screen name="activity" options={{ ...modal, title: t('activity.title') }} />
               <Stack.Screen name="settings/goals" options={{ title: t('settings.nutritionTargets') }} />

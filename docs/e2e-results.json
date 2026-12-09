@@ -1,82 +1,100 @@
 {
-  "base": "http://localhost:8089",
-  "ranAt": "2026-12-08T22:06:15.793Z",
+  "base": "http://localhost:8090/Forma",
+  "ranAt": "2026-12-09T19:52:02.892Z",
   "results": [
     {
       "name": "cold start shows Welcome",
       "ok": true,
-      "ms": 1060
+      "ms": 1184
     },
     {
       "name": "continue on this device → onboarding",
       "ok": true,
-      "ms": 368
+      "ms": 392
     },
     {
       "name": "onboarding computes targets with Mifflin-St Jeor",
       "ok": true,
-      "ms": 34861
+      "ms": 34824
     },
     {
       "name": "set 2000 kcal in Profile › Nutrition targets",
       "ok": true,
-      "ms": 3372
+      "ms": 3432
     },
     {
       "name": "search returns the USDA result, labelled with its source",
       "ok": true,
-      "ms": 1398
+      "ms": 1423
     },
     {
       "name": "150 g recalculates to 247.5 kcal / 46.5 P / 0 C / 5.4 F",
       "ok": true,
-      "ms": 1975
+      "ms": 1961
     },
     {
       "name": "Today shows consumed 248 kcal and 1,752 remaining",
       "ok": true,
-      "ms": 46
+      "ms": 56
     },
     {
       "name": "entry is in the Lunch section of the diary",
       "ok": true,
-      "ms": 486
+      "ms": 501
     },
     {
       "name": "entry persists after the app is reopened",
       "ok": true,
-      "ms": 1350
+      "ms": 1391
     },
     {
       "name": "start an empty workout and add bench press",
       "ok": true,
-      "ms": 2006
+      "ms": 2044
     },
     {
       "name": "log 3 × 8 @ 60 kg and complete each set",
       "ok": true,
-      "ms": 2624
+      "ms": 2686
     },
     {
       "name": "finish shows the summary with 1,440 kg volume",
       "ok": true,
-      "ms": 635
+      "ms": 648
     },
     {
       "name": "workout history lists the session with its sets",
       "ok": true,
-      "ms": 1362
+      "ms": 1381
     },
     {
       "name": "record two weigh-ins and see the chart and trend update",
       "ok": true,
-      "ms": 4987
+      "ms": 4965
+    },
+    {
+      "name": "copy instructions, paste a Claude reply and see an honest preview",
+      "ok": true,
+      "ms": 1986
+    },
+    {
+      "name": "adding logs 860 kcal more and the workout on its own day",
+      "ok": true,
+      "ms": 1477
+    },
+    {
+      "name": "pasting the same reply again warns before logging twice",
+      "ok": true,
+      "ms": 1053
     },
     {
       "name": "switching to Arabic renders RTL UI",
       "ok": true,
-      "ms": 5282
+      "ms": 5297
     }
   ],
-  "consoleErrors": []
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
 }

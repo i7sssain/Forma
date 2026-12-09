@@ -8,9 +8,9 @@ Date of run: 8 December 2026. All results below come from runs in this repositor
 |---|---|
 | TypeScript (`tsc --noEmit`) | ✅ no errors |
 | ESLint, including the React Compiler rules (`expo lint`) | ✅ no errors or warnings |
-| Unit tests (Jest) | ✅ **52 / 52** passed in 5 suites |
+| Unit tests (Jest) | ✅ **64 / 64** passed in 6 suites |
 | Database tests on PostgreSQL 16 with all migrations | ✅ **29 / 29** passed |
-| End-to-end journeys (Playwright, web build of the app) | ✅ **15 / 15** checks passed, 0 console errors |
+| End-to-end journeys (Playwright, web build of the app) | ✅ **18 / 18** checks passed. The only console messages are the 404 status GitHub Pages-style hosting returns when a deep link is opened directly (the app then loads normally) |
 | iOS native project generation (`expo prebuild -p ios`) | ✅ generated. HealthKit entitlement, usage strings and privacy manifest present |
 | Build on EAS / install on a physical iPhone | ⏳ **not run here**: needs your Apple Developer and Expo accounts (see README §4) |
 | Live USDA / Open Food Facts calls | ⏳ **not run here**: the container's network policy blocks both hosts (HTTP 403 from the proxy) |
@@ -42,7 +42,10 @@ Date of run: 8 December 2026. All results below come from runs in this repositor
 | 9 | Finish | Summary shows **1,440 kg** volume (3 × 60 × 8), 3 sets, 24 reps | ✅ |
 | 10 | Workout history | Workouts tab lists the session; the detail shows the three 60 kg × 8 sets and 1,440 kg | ✅ |
 | 11 | Record weight, charts update | Log 80.4 kg yesterday and 79.6 kg today. The trend weight updates, and both the Progress card chart and the Weight screen chart draw the new points | ✅ |
-| 12 | Arabic | Profile → Preferences → العربية: the document switches to `dir="rtl"` and the UI shows Arabic | ✅ |
+| 12 | Add from Claude: preview | Today → Add from Claude → Copy instructions (the clipboard holds the ```forma format) → a Claude-style reply is put on the clipboard → Paste. The preview shows "Chicken kabsa (1 plate)" 650 kcal marked **Estimated by Claude**, a protein bar marked **From your label**, and "Leg day" yesterday at 18:00 for 45 min with Barbell Squat 100 kg × 5 × 2 | ✅ |
+| 13 | Add from Claude: logging | Add 3 items → Today shows consumed **1,108 kcal** (248 + 650 + 210); the food is in the diary; Workouts lists "Leg day" with **1,000 kg** volume (2 × 100 × 5) | ✅ |
+| 14 | Add from Claude: duplicate | Pasting the same reply again shows "You already added this exact block…" before anything is logged | ✅ |
+| 15 | Arabic | Profile → Preferences → العربية: the document switches to `dir="rtl"` and the UI shows Arabic | ✅ |
 
 ### Arithmetic used by the checks
 
@@ -51,9 +54,9 @@ Date of run: 8 December 2026. All results below come from runs in this repositor
 - BMR = 10 × 80 + 6.25 × 180 − 5 × 32 + 5 = **1,770**. TDEE = 1,770 × 1.55 = **2,743.5**.
 - Bench volume = 3 × 60 kg × 8 = **1,440 kg**.
 
-The same 15 checks also pass against the Home Screen web-app build (`npm run build:web-app`), served under `/forma/` the way GitHub Pages serves it.
+These checks run against the Home Screen web-app build (`npm run build:web-app`), served under `/Forma/` the way GitHub Pages serves it.
 
-## 2. Unit tests (52)
+## 2. Unit tests (64)
 
 | Suite | Tests | What it covers |
 |---|---|---|
@@ -61,6 +64,7 @@ The same 15 checks also pass against the Home Screen web-app build (`npm run bui
 | `goals.test.ts` | 8 | Mifflin–St Jeor male/female reference cases, deficit/surplus from weekly pace (7,700 kcal/kg), maintenance, minimum-calorie floor (reported, not silent), protein reference weight, percentage split |
 | `training-stats.test.ts` | 14 | Epley 1RM, session totals, incomplete sets ignored, PR detection, warm-up ramp, same-day weight means, 7-day rolling average, slope, weekly rate shown only with enough data, date helpers, Arabic-Indic digits, kg/lb round trip, UUIDv5 ids (checked against the RFC 4122 reference) |
 | `sync-and-search.test.ts` | 11 | Sync merge (last write wins, timestamps compared as instants, unsent local edits protected, server deletes), word-order-independent exercise search, parsing of Supabase email links (implicit tokens, PKCE code, expired-link errors) |
+| `claude-import.test.ts` | 12 | Reading Claude replies: finding the ```forma block in a chat reply, defaults (today, meal by time of day), meal aliases incl. Arabic, items skipped with a reason (missing calories, future or invalid dates), broken blocks, detailed/compact/pound/timed sets, duplicate fingerprint, instructions document every field. Matching exercise names to the library. Logging: foods stored as estimates (label values as user values), optional save to My foods, sync queue; a past workout stored at its own time with totals, unknown exercises created once |
 | `i18n.test.ts` | 7 | Every translation key used in the code exists in English and Arabic, including keys built at runtime (meals, muscles, equipment, units, …); all six Arabic plural forms; `{{placeholders}}` match; no unused strings |
 
 ## 3. Database tests (29)

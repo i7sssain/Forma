@@ -62,6 +62,7 @@ export default function Today() {
         <Txt variant="subhead" color="textSecondary" tabular>{t('today.totalKcal', { kcal: Math.round(day.totals.calories) })}</Txt>
       </View>
       <Button testID="today-add-food" icon="plus" title={t('food.addFood')} onPress={() => router.push({ pathname: '/food/add', params: { meal: suggestMeal(), date } })} />
+      <Button testID="today-add-claude" variant="tinted" icon="sparkles" title={t('claude.entry')} onPress={() => router.push('/claude')} />
       <Diary day={day} date={date} />
       <View style={{ height: spacing.xl, backgroundColor: theme.background }} />
     </Screen>

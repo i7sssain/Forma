@@ -144,7 +144,7 @@ A reduced version of Forma also runs as a web app. You open it in Safari and add
 npm run build:web-app            # → dist-web/, built for https://<user>.github.io/Forma/ (repository name, case-sensitive)
 ```
 
-Push the contents of `dist-web/` to the `gh-pages` branch, and set **Settings → Pages** to deploy from that branch. Then:
+Every push to `main` rebuilds it and publishes it to the `gh-pages` branch (`.github/workflows/web-app.yml`); **Settings → Pages** deploys from that branch. Then:
 1. Open the address in Safari.
 2. Tap **Share → Add to Home Screen**.
 3. Open Forma from the new icon. iOS keeps a Home Screen app's data separate from Safari's, so log your data in the icon version.
@@ -154,6 +154,15 @@ Differences from the iPhone app:
 - There is no Apple Health and there are no reminders.
 - Barcodes are typed in, not scanned.
 - Food search uses USDA's shared `DEMO_KEY`.
+
+## 4.6 Log by talking to Claude
+
+**Add from Claude** (Today, Workouts and Profile) lets you log food and workouts by describing them to Claude:
+1. In Forma, tap **Copy instructions for Claude** and paste them into Claude once (a Claude Project's instructions are best, so every chat in it knows the format).
+2. Tell Claude what you ate or trained. Claude replies with a short ```` ```forma ```` block.
+3. Copy the reply, tap **Paste Claude's reply** in Forma, check the preview, and tap **Add**.
+
+Nothing is logged until you confirm. Calories and macros Claude gives are its estimates, so they are stored and shown as **Estimated by Claude**; values you gave Claude from a label are stored as your own values. Exercise names are matched to the library, and the preview shows the match. Pasting the same block twice shows a warning. The format and its rules live in `src/features/claudeImport.ts`.
 
 ## 5. Native configuration (already done in `app.config.ts`)
 
@@ -189,9 +198,9 @@ docs/               testing report, API keys, screenshots
 
 | Command | What it covers |
 |---|---|
-| `npm test` | 52 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, translation coverage |
+| `npm test` | 64 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, Claude replies, translation coverage |
 | `npm run db:test` | 29 PostgreSQL tests: RLS isolation between users, storage policies, constraints, last-write-wins, account deletion |
-| `npm run e2e -- http://localhost:8089` (after `npm run export:web` and `node e2e/serve.mjs dist-web 8089`) | 15 end-to-end checks of the brief's journeys |
+| `npm run e2e -- http://localhost:8089` (after `npm run export:web` and `node e2e/serve.mjs dist-web 8089`) | 18 end-to-end checks of the brief's journeys and Add from Claude |
 | `npm run typecheck`, `npm run lint` | TypeScript and ESLint, including the React Compiler rules |
 
 The results are in [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md).
@@ -202,5 +211,6 @@ The results are in [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md).
 - Open Food Facts data is shown as community data, not as verified data.
 - Values the app derives are marked **Estimated** and explained. Examples: energy converted from kJ, sodium from salt, a product with missing macros.
 - Foods you create are labelled **You**.
+- Foods added from a Claude reply are labelled **Estimated by Claude**, unless the values came from a label you gave Claude.
 - There are no sample or demo records in the user's data. Charts show only what you've logged, and an empty state otherwise.
 - Calorie targets change only when you save them on the Nutrition targets screen. The app never changes them automatically.

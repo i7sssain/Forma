@@ -48,6 +48,7 @@ export default function Profile() {
         <Row icon="units" iconColor={theme.carbs} title={t('settings.preferences')} subtitle={t('settings.preferencesHint')} chevron onPress={() => router.push('/settings/preferences')} testID="row-preferences" />
         <Row icon="bell" iconColor={theme.danger} title={t('settings.notifications')} chevron onPress={() => router.push('/settings/notifications')} />
         <Row icon="heart" iconColor="#FF2D55" title={t('settings.appleHealth')} chevron onPress={() => router.push('/settings/health')} />
+        <Row icon="sparkles" iconColor={theme.primary} title={t('claude.entry')} subtitle={t('claude.entryHint')} chevron onPress={() => router.push('/claude')} testID="row-claude" />
       </Section>
       <Section title={t('profile.dataSection')}>
         <Row icon="cloud" iconColor={theme.water} title={t('settings.account')} subtitle={mode === 'cloud' ? email : t('sync.localAccount')} chevron onPress={() => router.push('/settings/account')} testID="row-account" />

@@ -89,6 +89,7 @@ async function tabTo(label) {
 (async () => {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, locale: 'en-US' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
   page = await context.newPage();
   const consoleErrors = [];
   page.on('pageerror', (e) => consoleErrors.push(e.message));
@@ -273,6 +274,55 @@ async function tabTo(label) {
       const svgPaths = await tid('weight-chart').locator('svg path').count();
       if (svgPaths < 1) throw new Error('weight chart has no plotted path');
       await shot('13-weight-chart');
+    });
+
+    console.log('Journey 6 — add food and a workout from a Claude reply');
+    const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+    const CLAUDE_REPLY = 'Got it, here is your log.\n\n```forma\n' + JSON.stringify({
+      forma: 1,
+      foods: [
+        { name: 'Chicken kabsa', amount: '1 plate', meal: 'lunch', calories: 650, protein_g: 35, carbs_g: 80, fat_g: 20 },
+        { name: 'Protein bar', meal: 'snacks', calories: 210, protein_g: 20, carbs_g: 22, fat_g: 7, from_label: true, save: true },
+      ],
+      workouts: [{ name: 'Leg day', date: yesterday, start_time: '18:00', duration_min: 45, exercises: [
+        { name: 'Barbell Squat', muscle: 'quadriceps', equipment: 'barbell', sets: [{ reps: 5, weight_kg: 100 }, { reps: 5, weight_kg: 100 }] },
+      ] }],
+    }, null, 2) + '\n```';
+    await check('copy instructions, paste a Claude reply and see an honest preview', async () => {
+      await tabTo('Today');
+      await tap('today-add-claude');
+      await tap('claude-copy-instructions');
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      if (!copied.includes('```forma')) throw new Error('instructions were not copied');
+      await page.evaluate((t) => navigator.clipboard.writeText(t), CLAUDE_REPLY);
+      await tap('claude-paste');
+      await tid('claude-preview').waitFor();
+      const food = await text('claude-food-0');
+      if (!/Chicken kabsa \(1 plate\)/.test(food) || !/Estimated by Claude/.test(food)) throw new Error('food preview: ' + food);
+      if (!/From your label/.test(await text('claude-food-1'))) throw new Error('label value not marked');
+      const workout = await text('claude-workout-0');
+      if (!/Barbell Squat/.test(workout) || !/45 min/.test(workout)) throw new Error('workout preview: ' + workout);
+      await shot('15-add-from-claude');
+    });
+    await check('adding logs 860 kcal more and the workout on its own day', async () => {
+      await tap('claude-add');
+      await tap('claude-done');
+      await page.waitForTimeout(400);
+      // The diary jumps to the first added date (today); 248 + 650 + 210.
+      expectEq(await text('kcal-consumed'), '1,108 kcal', 'consumed after Claude import');
+      const body = await page.locator('body').innerText();
+      if (!/Chicken kabsa \(1 plate\)/.test(body)) throw new Error('imported food not in diary');
+      await tabTo('Workouts');
+      const row = tid('history-Leg day');
+      await row.waitFor();
+      if (!/1,000|1000/.test(await row.innerText())) throw new Error('imported workout volume missing: ' + (await row.innerText()));
+    });
+    await check('pasting the same reply again warns before logging twice', async () => {
+      await tabTo('Today');
+      await tap('today-add-claude');
+      await tap('claude-paste');
+      await page.getByText('You already added this exact block').filter({ visible: true }).first().waitFor({ timeout: 5000 });
+      await page.goBack();
     });
 
     console.log('Extra — Arabic and RTL');

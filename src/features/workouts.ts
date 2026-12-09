@@ -269,7 +269,7 @@ export interface FinishSummary {
  * Completes a workout: discards unfinished sets, flags personal records against all
  * earlier workouts, and stores totals.
  */
-export function finishWorkout(sessionId: string, notes?: string | null): FinishSummary | null {
+export function finishWorkout(sessionId: string, notes?: string | null, endedAt?: string): FinishSummary | null {
   const s = useDb.getState();
   const session = s.workout_sessions[sessionId];
   if (!session) return null;
@@ -308,7 +308,7 @@ export function finishWorkout(sessionId: string, notes?: string | null): FinishS
     if (kept === 0) changes.push({ table: 'workout_exercises', row: buildUpdate('workout_exercises', we.id, { deleted_at: nowIso() })! });
   }
   const totals = summarizeSets(countable);
-  const ended = nowIso();
+  const ended = endedAt ?? nowIso();
   const updated = buildUpdate('workout_sessions', sessionId, {
     status: 'completed',
     ended_at: ended,
