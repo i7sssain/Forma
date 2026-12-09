@@ -39,3 +39,11 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Forma specifics
+
+- Run expo commands with `EXPO_OFFLINE=1` in sandboxes without access to the Expo API.
+- Before finishing a change: `npx tsc --noEmit`, `npx expo lint`, `npx jest`. For UI changes also run the browser journeys: `npm run build:web-app` (or `export:web`), serve the output, then `node e2e/journeys.cjs <url>`.
+- The owner uses Forma as a Home Screen web app at https://i7sssain.github.io/Forma/. Every push to `main` rebuilds and republishes it (`.github/workflows/web-app.yml`), so get a change onto `main` for the owner to see it, and check that the "Publish web app" run succeeded.
+- The web app keeps data on the phone only. Never change stored data shapes (`src/store/`) without a migration: a broken load would wipe the owner's history.
+- Data honesty rules from the original brief still apply: no invented nutrition values, estimates labelled, no fake chart data, never change the calorie target without the user's permission.

@@ -1,0 +1,52 @@
+# Rebuilds the Home Screen web app and publishes it to GitHub Pages
+# (https://i7sssain.github.io/Forma/) whenever main changes.
+name: Publish web app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-web-app
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck, lint and unit tests
+        run: |
+          npx tsc --noEmit
+          npx expo lint
+          npx jest --ci
+
+      - name: Install ImageMagick (Home Screen icons)
+        run: command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+
+      - name: Build web app
+        run: node scripts/build-web-app.mjs dist-web /Forma
+
+      - name: Publish to the gh-pages branch
+        working-directory: dist-web
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Publish web app from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
