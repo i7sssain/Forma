@@ -162,7 +162,15 @@ Differences from the iPhone app:
 2. Tell Claude what you ate or trained. Claude replies with a short ```` ```forma ```` block.
 3. Copy the reply, tap **Paste Claude's reply** in Forma, check the preview, and tap **Add**.
 
+The same block can also carry body weight and measurements, a workout program (saved as one routine per training day) and a meal plan (each meal saved for one-tap logging under **Food › Meal plan**, with a shopping list to tick off). **Copy my day** on Today copies the day's targets, food, training, water and weight as text, so Claude can answer with your real numbers.
+
 Nothing is logged until you confirm. Calories and macros Claude gives are its estimates, so they are stored and shown as **Estimated by Claude**; values you gave Claude from a label are stored as your own values. Exercise names are matched to the library, and the preview shows the match. Pasting the same block twice shows a warning. The format and its rules live in `src/features/claudeImport.ts`.
+
+## 4.7 Backup, weekly report, muscle map
+
+- **Backup & restore** (Profile): saves everything except progress photos to one JSON file through the share sheet (choose Save to Files → iCloud Drive). Restoring merges the file in and never deletes anything; when a record exists in both, the more recently edited one wins. In on-device mode, Today reminds you once there is data and no backup in the last 7 days.
+- **Weekly report** (Progress): the last 7 days (days logged, average calories and protein, days on target, workouts, weight trend) and a calorie check-in. The check-in estimates maintenance as average intake − weight change × 7,700 kcal/kg over the last 3 weeks and suggests a target for your goal pace. It needs 10 fully logged days and 4 weigh-ins over 10+ days, and it only changes your target when you tap the button and confirm.
+- **Muscle map** (Workouts): working sets per muscle over the last 7 days (secondary muscles count half), with the common 10–20 sets/week guideline.
 
 ## 5. Native configuration (already done in `app.config.ts`)
 
@@ -198,9 +206,9 @@ docs/               testing report, API keys, screenshots
 
 | Command | What it covers |
 |---|---|
-| `npm test` | 64 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, Claude replies, translation coverage |
+| `npm test` | 80 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, Claude replies, backup, weekly check-in, translation coverage |
 | `npm run db:test` | 29 PostgreSQL tests: RLS isolation between users, storage policies, constraints, last-write-wins, account deletion |
-| `npm run e2e -- http://localhost:8089` (after `npm run export:web` and `node e2e/serve.mjs dist-web 8089`) | 18 end-to-end checks of the brief's journeys and Add from Claude |
+| `npm run e2e -- http://localhost:8089` (after `npm run export:web` and `node e2e/serve.mjs dist-web 8089`) | 24 end-to-end checks of the brief's journeys, Add from Claude, meal plans, weekly report and backup |
 | `npm run typecheck`, `npm run lint` | TypeScript and ESLint, including the React Compiler rules |
 
 The results are in [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md).
@@ -213,4 +221,4 @@ The results are in [docs/TESTING_REPORT.md](docs/TESTING_REPORT.md).
 - Foods you create are labelled **You**.
 - Foods added from a Claude reply are labelled **Estimated by Claude**, unless the values came from a label you gave Claude.
 - There are no sample or demo records in the user's data. Charts show only what you've logged, and an empty state otherwise.
-- Calorie targets change only when you save them on the Nutrition targets screen. The app never changes them automatically.
+- Calorie targets change only when you save them on the Nutrition targets screen, or tap and confirm the weekly check-in's suggestion. The app never changes them automatically.

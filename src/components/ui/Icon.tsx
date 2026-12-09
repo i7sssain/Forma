@@ -71,6 +71,8 @@ const ICONS = {
   note: ['note.text', 'sticky_note_2'],
   sparkles: ['sparkles', 'auto_awesome'],
   paste: ['doc.on.clipboard', 'content_paste'],
+  circle: ['circle', 'radio_button_unchecked'],
+  checkCircle: ['checkmark.circle.fill', 'check_circle'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

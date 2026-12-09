@@ -1,96 +1,126 @@
 {
   "base": "http://localhost:8090/Forma",
-  "ranAt": "2026-12-09T19:52:02.892Z",
+  "ranAt": "2026-12-09T21:31:06.189Z",
   "results": [
     {
       "name": "cold start shows Welcome",
       "ok": true,
-      "ms": 1184
+      "ms": 1089
     },
     {
       "name": "continue on this device → onboarding",
       "ok": true,
-      "ms": 392
+      "ms": 384
     },
     {
       "name": "onboarding computes targets with Mifflin-St Jeor",
       "ok": true,
-      "ms": 34824
+      "ms": 34867
     },
     {
       "name": "set 2000 kcal in Profile › Nutrition targets",
       "ok": true,
-      "ms": 3432
+      "ms": 3452
     },
     {
       "name": "search returns the USDA result, labelled with its source",
       "ok": true,
-      "ms": 1423
+      "ms": 972
     },
     {
       "name": "150 g recalculates to 247.5 kcal / 46.5 P / 0 C / 5.4 F",
       "ok": true,
-      "ms": 1961
+      "ms": 1990
     },
     {
       "name": "Today shows consumed 248 kcal and 1,752 remaining",
       "ok": true,
-      "ms": 56
+      "ms": 70
     },
     {
       "name": "entry is in the Lunch section of the diary",
       "ok": true,
-      "ms": 501
+      "ms": 496
     },
     {
       "name": "entry persists after the app is reopened",
       "ok": true,
-      "ms": 1391
+      "ms": 1368
     },
     {
       "name": "start an empty workout and add bench press",
       "ok": true,
-      "ms": 2044
+      "ms": 2041
     },
     {
       "name": "log 3 × 8 @ 60 kg and complete each set",
       "ok": true,
-      "ms": 2686
+      "ms": 2699
     },
     {
       "name": "finish shows the summary with 1,440 kg volume",
       "ok": true,
-      "ms": 648
+      "ms": 639
     },
     {
       "name": "workout history lists the session with its sets",
       "ok": true,
-      "ms": 1381
+      "ms": 1412
     },
     {
       "name": "record two weigh-ins and see the chart and trend update",
       "ok": true,
-      "ms": 4965
+      "ms": 4502
     },
     {
       "name": "copy instructions, paste a Claude reply and see an honest preview",
       "ok": true,
-      "ms": 1986
+      "ms": 1998
     },
     {
       "name": "adding logs 860 kcal more and the workout on its own day",
       "ok": true,
-      "ms": 1477
+      "ms": 1494
     },
     {
       "name": "pasting the same reply again warns before logging twice",
       "ok": true,
-      "ms": 1053
+      "ms": 1058
+    },
+    {
+      "name": "\"Copy my day\" puts a summary of the real numbers on the clipboard",
+      "ok": true,
+      "ms": 776
+    },
+    {
+      "name": "a reply with weight, a program and a meal plan is previewed and added",
+      "ok": true,
+      "ms": 1378
+    },
+    {
+      "name": "meal plan: tick the shopping list and log a planned meal",
+      "ok": true,
+      "ms": 768
+    },
+    {
+      "name": "program routines are on the Workouts tab and the muscle map counts this week",
+      "ok": true,
+      "ms": 598
+    },
+    {
+      "name": "weekly report shows the week and asks for more data before suggesting a target",
+      "ok": true,
+      "ms": 894
+    },
+    {
+      "name": "backup saves a file, and restoring it changes nothing that is already there",
+      "ok": true,
+      "ms": 1839
     },
     {
       "name": "switching to Arabic renders RTL UI",
       "ok": true,
-      "ms": 5297
+      "ms": 5315
     }
   ],
   "consoleErrors": [

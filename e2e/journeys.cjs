@@ -88,7 +88,7 @@ async function tabTo(label) {
 
 (async () => {
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, locale: 'en-US' });
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, locale: 'en-US', acceptDownloads: true });
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
   page = await context.newPage();
   const consoleErrors = [];
@@ -323,6 +323,82 @@ async function tabTo(label) {
       await tap('claude-paste');
       await page.getByText('You already added this exact block').filter({ visible: true }).first().waitFor({ timeout: 5000 });
       await page.goBack();
+    });
+
+    console.log('Journey 7 — copy my day, weight/program/meal plan from Claude, muscle map, weekly report, backup');
+    await check('"Copy my day" puts a summary of the real numbers on the clipboard', async () => {
+      await tabTo('Today');
+      await tap('today-copy-day');
+      const day = await page.evaluate(() => navigator.clipboard.readText());
+      if (!/My Forma day/.test(day) || !/Eaten: 1,108 kcal/.test(day) || !/Chicken kabsa \(1 plate\): 650 kcal .*\[estimate\]/.test(day)) throw new Error('day summary: ' + day.slice(0, 400));
+    });
+    const PLAN_REPLY = 'Here you go.\n```forma\n' + JSON.stringify({
+      forma: 1,
+      measurements: [{ weight_kg: 79.2, waist_cm: 85 }],
+      programs: [{ name: 'Upper/Lower', days: [
+        { name: 'Upper A', exercises: [{ name: 'Barbell Bench Press', muscle: 'chest', equipment: 'barbell', sets: 4, reps: '6-8', rest_sec: 120 }] },
+        { name: 'Lower A', exercises: [{ name: 'Barbell Squat', muscle: 'quadriceps', equipment: 'barbell', sets: 3, reps: 5 }] },
+      ] }],
+      meal_plan: { name: 'Week 1', meals: [
+        { day: 'Sunday', meal: 'breakfast', name: 'Oats', foods: [{ name: 'Rolled oats', amount: '60 g', calories: 228, protein_g: 8, carbs_g: 40, fat_g: 4 }] },
+        { day: 'Sunday', meal: 'dinner', name: 'Salmon rice', foods: [{ name: 'Salmon', amount: '150 g', calories: 310, protein_g: 33, carbs_g: 0, fat_g: 19 }] },
+      ], shopping_list: ['Rolled oats, 500 g', 'Salmon, 300 g'] },
+    }) + '\n```';
+    await check('a reply with weight, a program and a meal plan is previewed and added', async () => {
+      await tap('today-add-claude');
+      await page.evaluate((t) => navigator.clipboard.writeText(t), PLAN_REPLY);
+      await tap('claude-paste');
+      await tid('claude-measurements').waitFor();
+      if (!/79\.2 kg/.test(await text('claude-measurements'))) throw new Error('weigh-in preview');
+      const program = await text('claude-program-0');
+      if (!/Upper\/Lower: Upper A/.test(program) || !/4 × 6–8/.test(program)) throw new Error('program preview: ' + program);
+      if (!/Sunday: Oats/.test(await text('claude-meal-plan'))) throw new Error('meal plan preview');
+      await shot('16-claude-plan-preview');
+      await tap('claude-add');
+      await tap('claude-open-plan');
+      await tid('plan-meal-Sunday: Oats').waitFor();
+    });
+    await check('meal plan: tick the shopping list and log a planned meal', async () => {
+      await tap('shopping-0');
+      if ((await tid('shopping-0').getAttribute('aria-checked')) !== 'true') throw new Error('shopping item not ticked');
+      await tap('plan-meal-Sunday: Oats');
+      await page.getByText('Log to Breakfast').filter({ visible: true }).first().click();
+      await page.getByText(/Logged Sunday: Oats/).filter({ visible: true }).first().waitFor();
+      await shot('17-meal-plan');
+      await page.goBack();
+    });
+    await check('program routines are on the Workouts tab and the muscle map counts this week', async () => {
+      await tabTo('Workouts');
+      await page.getByText('Upper/Lower: Upper A').filter({ visible: true }).first().waitFor();
+      const chest = await text('muscle-chest');
+      if (!/\b3\b/.test(chest)) throw new Error('chest sets: ' + chest); // 3 bench sets today
+      await tid('muscle-map').scrollIntoViewIfNeeded();
+      await shot('18-muscle-map');
+    });
+    await check('weekly report shows the week and asks for more data before suggesting a target', async () => {
+      await tabTo('Progress');
+      await tap('row-weekly');
+      await tid('weekly-stats').waitFor();
+      await tid('checkin-not-enough').waitFor();
+      await shot('19-weekly-report');
+      await page.goBack();
+    });
+    await check('backup saves a file, and restoring it changes nothing that is already there', async () => {
+      await tabTo('Profile');
+      await tap('row-backup');
+      const [download] = await Promise.all([page.waitForEvent('download'), tap('backup-now')]);
+      const file = path.join(SHOTS, '..', 'forma-backup-test.json');
+      await download.saveAs(file);
+      const backup = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (backup.app !== 'Forma' || !backup.tables.food_entries.length || !backup.tables.workout_sessions.length) throw new Error('backup content');
+      if (!/Last backup/.test(await text('last-backup'))) throw new Error('last backup date not shown');
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), tap('restore-pick')]);
+      await chooser.setFiles(file);
+      await tid('restore-preview').waitFor();
+      await tap('restore-confirm');
+      await page.getByText(/0 added, 0 updated, \d+ already up to date/).filter({ visible: true }).first().waitFor();
+      await shot('20-backup');
+      fs.unlinkSync(file);
     });
 
     console.log('Extra — Arabic and RTL');

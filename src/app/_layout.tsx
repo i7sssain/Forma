@@ -102,6 +102,7 @@ export default function RootLayout() {
               <Stack.Screen name="food/recipe/[id]" options={{ ...modal, title: t('recipes.recipe') }} />
               <Stack.Screen name="food/my-foods" options={{ title: t('food.myFoods') }} />
               <Stack.Screen name="food/meals" options={{ title: t('meals.savedMeals') }} />
+              <Stack.Screen name="food/plan" options={{ title: t('plan.title') }} />
               <Stack.Screen name="workout/active" options={{ ...modal, headerShown: false, gestureEnabled: false }} />
               <Stack.Screen name="workout/exercises" options={{ ...modal, title: t('workouts.addExercises') }} />
               <Stack.Screen name="workout/exercise/[id]" options={{ title: '' }} />
@@ -114,6 +115,7 @@ export default function RootLayout() {
               <Stack.Screen name="progress/measurements" options={{ title: t('progress.measurements') }} />
               <Stack.Screen name="progress/photos" options={{ title: t('progress.photos') }} />
               <Stack.Screen name="progress/analytics" options={{ title: t('analytics.title') }} />
+              <Stack.Screen name="progress/weekly" options={{ title: t('weekly.title') }} />
               <Stack.Screen name="claude" options={{ ...modal, title: t('claude.title') }} />
               <Stack.Screen name="water" options={{ ...modal, title: t('water.title') }} />
               <Stack.Screen name="activity" options={{ ...modal, title: t('activity.title') }} />
@@ -126,6 +128,7 @@ export default function RootLayout() {
               <Stack.Screen name="settings/account" options={{ title: t('settings.account') }} />
               <Stack.Screen name="settings/privacy" options={{ title: t('settings.privacy') }} />
               <Stack.Screen name="settings/export" options={{ title: t('settings.exportData') }} />
+              <Stack.Screen name="settings/backup" options={{ title: t('backup.title') }} />
               <Stack.Screen name="sign-in-upgrade" options={{ ...modal, title: t('auth.createAccount') }} />
             </Stack.Protected>
             {/* Email links (confirm sign-up, reset password) work in every state. */}

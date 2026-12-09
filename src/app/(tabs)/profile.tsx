@@ -1,13 +1,16 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Card, Row, Screen, Section, Txt } from '@/components/ui';
+import { loadBackupInfo, useBackupInfo } from '@/features/backup';
 import { latestValue, useMeasurements } from '@/features/body';
 import { useGoalForDate } from '@/features/nutrition';
 import { useProfile, useUnits } from '@/features/profile';
+import { shortDate } from '@/i18n';
 import { today } from '@/lib/dates';
 import { useSession } from '@/store/session';
 import { spacing, useTheme } from '@/theme';
@@ -21,6 +24,10 @@ export default function Profile() {
   const { mode, email } = useSession();
   const goal = useGoalForDate(today());
   const weight = latestValue(useMeasurements(), 'weight_kg');
+  const lastBackup = useBackupInfo((s) => s.lastBackupAt);
+  useEffect(() => {
+    void loadBackupInfo();
+  }, []);
   const initial = (profile.display_name ?? email ?? 'F').trim().charAt(0).toUpperCase();
   return (
     <Screen contentContainerStyle={{ paddingTop: insets.top + spacing.sm }}>
@@ -52,6 +59,7 @@ export default function Profile() {
       </Section>
       <Section title={t('profile.dataSection')}>
         <Row icon="cloud" iconColor={theme.water} title={t('settings.account')} subtitle={mode === 'cloud' ? email : t('sync.localAccount')} chevron onPress={() => router.push('/settings/account')} testID="row-account" />
+        <Row icon="refresh" iconColor={theme.primary} title={t('backup.title')} subtitle={lastBackup ? t('backup.lastBackup', { date: shortDate(lastBackup, true) }) : t('backup.never')} chevron onPress={() => router.push('/settings/backup')} testID="row-backup" />
         <Row icon="download" iconColor={theme.activity} title={t('settings.exportData')} chevron onPress={() => router.push('/settings/export')} />
         <Row icon="shield" iconColor={theme.textSecondary} title={t('settings.privacy')} chevron onPress={() => router.push('/settings/privacy')} />
       </Section>

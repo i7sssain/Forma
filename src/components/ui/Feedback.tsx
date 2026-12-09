@@ -33,7 +33,7 @@ export function Banner({ tone = 'info', title, message, icon, action }: { tone?:
   const color = { info: theme.protein, warning: theme.warning, danger: theme.danger, success: theme.success }[tone];
   return (
     <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderRadius: radius.md, backgroundColor: color + '1A', alignItems: 'flex-start' }}>
-      <Icon name={icon ?? (tone === 'info' ? 'info' : 'warning')} size={18} color={color} />
+      <Icon name={icon ?? (tone === 'info' ? 'info' : tone === 'success' ? 'checkCircle' : 'warning')} size={18} color={color} />
       <View style={{ flex: 1, gap: 2 }}>
         {title ? <Txt variant="subhead" weight="600">{title}</Txt> : null}
         <Txt variant="footnote" color="textSecondary">{message}</Txt>

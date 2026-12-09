@@ -61,7 +61,39 @@ export function fullBackupJson(): string {
 
 export type ExportKind = 'food' | 'workouts' | 'body' | 'water' | 'backup';
 
-export async function exportAndShare(kind: ExportKind): Promise<void> {
+/**
+ * Hands a text file to the system: the share sheet on iPhone (Save to Files, AirDrop, Mail…);
+ * on the web the share sheet when the browser supports sharing files, else a download.
+ * Returns false only when the user cancelled the share sheet.
+ */
+export async function shareTextFile(name: string, content: string, mime: string): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    const file = new window.File([content], name, { type: mime });
+    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    if (nav.canShare?.({ files: [file] })) {
+      try {
+        await nav.share({ files: [file], title: name });
+        return true;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return false;
+        // Sharing refused (e.g. no user gesture): fall back to a download.
+      }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    a.click();
+    return true;
+  }
+  const file = new File(Paths.cache, name);
+  if (file.exists) file.delete();
+  file.create();
+  await file.write(content);
+  await Sharing.shareAsync(file.uri, { mimeType: mime, UTI: mime === 'text/csv' ? 'public.comma-separated-values-text' : 'public.json', dialogTitle: name });
+  return true;
+}
+
+export async function exportAndShare(kind: ExportKind): Promise<boolean> {
   const stamp = new Date().toISOString().slice(0, 10);
   const map: Record<ExportKind, [string, () => string, string]> = {
     food: [`forma-food-diary-${stamp}.csv`, foodDiaryCsv, 'text/csv'],
@@ -71,18 +103,5 @@ export async function exportAndShare(kind: ExportKind): Promise<void> {
     backup: [`forma-backup-${stamp}.json`, fullBackupJson, 'application/json'],
   };
   const [name, build, mime] = map[kind];
-  const content = build();
-  if (Platform.OS === 'web') {
-    const blob = new Blob([content], { type: mime });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    return;
-  }
-  const file = new File(Paths.cache, name);
-  if (file.exists) file.delete();
-  file.create();
-  await file.write(content);
-  await Sharing.shareAsync(file.uri, { mimeType: mime, UTI: mime === 'text/csv' ? 'public.comma-separated-values-text' : 'public.json', dialogTitle: name });
+  return shareTextFile(name, build(), mime);
 }

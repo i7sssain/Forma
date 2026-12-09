@@ -37,6 +37,8 @@ export default function FoodTab() {
       },
     },
     { key: 'meals', icon: 'meal', label: t('meals.savedMeals'), onPress: () => router.push({ pathname: '/food/meals', params: { date } }) },
+    { key: 'plan', icon: 'calendar', label: t('plan.title'), testID: 'food-tab-plan', onPress: () => router.push('/food/plan') },
+    { key: 'claude', icon: 'sparkles', label: t('claude.entry'), onPress: () => router.push('/claude') },
     { key: 'recipes', icon: 'recipe', label: t('recipes.recipes'), onPress: () => router.push('/food/my-foods') },
     { key: 'create', icon: 'edit', label: t('food.createFood'), onPress: () => router.push('/food/custom') },
     { key: 'mine', icon: 'list', label: t('food.myFoods'), onPress: () => router.push('/food/my-foods') },

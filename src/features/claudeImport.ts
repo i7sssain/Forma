@@ -2,11 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { addDays, isValidDateKey, nowIso, today } from '@/lib/dates';
 import { KG_PER_LB } from '@/lib/units';
-import { buildInsert, commit, getRows, useDb, type Change } from '@/store/db';
+import { buildInsert, buildUpdate, commit, getRows, useDb, type Change } from '@/store/db';
 import {
-  MEALS, MUSCLE_GROUPS, type Exercise, type ExerciseType, type FoodEntry, type FoodItem, type ISODate, type MealType, type MuscleGroup, type SetType,
+  MEALS, MUSCLE_GROUPS, type Exercise, type ExerciseType, type FoodEntry, type FoodItem, type ISODate, type MealType, type MeasurementField, type MuscleGroup,
+  type SavedMeal, type SavedMealItem, type SetType, type TemplateSet, type WorkoutTemplate,
 } from '@/types/models';
 
+import { MEASUREMENT_FIELDS, MEASUREMENT_LIMITS } from './body';
 import { BUILTIN_EXERCISES, finishWorkout, searchExercises } from './workouts';
 
 /**
@@ -18,7 +20,8 @@ import { BUILTIN_EXERCISES, finishWorkout, searchExercises } from './workouts';
  * food is stored as an estimate unless Claude copied it from a label the user provided.
  */
 
-export const IMPORT_VERSION = 1;
+/** Bump when CLAUDE_INSTRUCTIONS gains new kinds; older blocks must keep parsing. */
+export const IMPORT_VERSION = 2;
 
 // ---------------------------------------------------------------------------------------
 // Instructions the user gives Claude once (Forma copies them to the clipboard)
@@ -72,7 +75,18 @@ Rules:
 - Use common exercise names (for example "Barbell Squat", "Dumbbell Bicep Curl", "Lat Pulldown"). "muscle" is one of: chest, back, shoulders, biceps, triceps, forearms, quadriceps, hamstrings, glutes, calves, abs. "equipment" is one of: barbell, dumbbell, machine, cable, bodyweight, kettlebell, band, other.
 - Leave out "start_time" or "duration_min" if I didn't say.
 - If something is unclear (how much, which day), ask me before writing the block.
-- Never add things I didn't say I ate or did.`;
+- Never add things I didn't say I ate or did.
+
+The same block can also hold these, when I ask for them:
+
+Body weight or measurements I tell you ("measurements"; any of weight_kg or weight_lb, body_fat_pct, waist_cm, chest_cm, arms_cm, thighs_cm, hips_cm, neck_cm; use *_in for inches):
+"measurements": [ { "date": "2026-12-09", "weight_kg": 81.2, "waist_cm": 86 } ]
+
+A workout program you design for me ("programs"; one entry per training day; "reps" can be a range like "8-12"; "weight_kg" only if I gave you my numbers):
+"programs": [ { "name": "Upper/Lower", "days": [ { "name": "Upper A", "exercises": [ { "name": "Barbell Bench Press", "muscle": "chest", "equipment": "barbell", "sets": 4, "reps": "6-8", "rest_sec": 120 } ] } ] } ]
+
+A meal plan you make for me ("meal_plan"; every meal lists its foods with estimated calories and macros for the amount; "shopping_list" covers the whole plan):
+"meal_plan": { "name": "Week 1", "meals": [ { "day": "Sunday", "meal": "breakfast", "name": "Oats with banana", "foods": [ { "name": "Rolled oats", "amount": "60 g", "calories": 228, "protein_g": 8, "carbs_g": 40, "fat_g": 4 } ] } ], "shopping_list": [ "Rolled oats, 500 g" ] }`;
 
 // ---------------------------------------------------------------------------------------
 // Parsing (pure)
@@ -116,9 +130,46 @@ export interface ImportedWorkout {
   exercises: ImportedExercise[];
 }
 
+export interface ImportedMeasurement {
+  date: ISODate;
+  values: Partial<Record<MeasurementField, number>>;
+}
+
+export interface ImportedTemplateExercise {
+  name: string;
+  muscle: MuscleGroup | null;
+  equipment: string | null;
+  exerciseType: ExerciseType | null;
+  sets: TemplateSet[];
+  repRange: string | null;
+  restSeconds: number | null;
+  notes: string | null;
+}
+
+export interface ImportedProgram {
+  name: string;
+  days: { name: string; exercises: ImportedTemplateExercise[] }[];
+}
+
+export interface ImportedPlanMeal {
+  day: string;
+  meal: MealType;
+  name: string;
+  foods: ImportedFood[];
+}
+
+export interface ImportedMealPlan {
+  name: string;
+  meals: ImportedPlanMeal[];
+  shopping: string[];
+}
+
 export interface ParsedImport {
   foods: ImportedFood[];
   workouts: ImportedWorkout[];
+  measurements: ImportedMeasurement[];
+  programs: ImportedProgram[];
+  mealPlan: ImportedMealPlan | null;
   /** human-readable problems with individual items (those items are skipped) */
   problems: string[];
   /** stable fingerprint of the block, to warn when the same block is pasted twice */
@@ -244,6 +295,128 @@ function parseWorkout(raw: Record<string, unknown>, todayKey: ISODate, problems:
   return { name, date: d.date, startTime: time, durationMin: duration == null ? null : Math.round(duration), notes: str(raw.notes, 500), exercises };
 }
 
+const CM_PER_IN = 2.54;
+
+function parseMeasurement(raw: Record<string, unknown>, todayKey: ISODate): ImportedMeasurement | string {
+  const d = parseDate(raw.date, todayKey);
+  if ('problem' in d) return `measurement: ${d.problem}`;
+  const values: Partial<Record<MeasurementField, number>> = {};
+  const outOfRange: string[] = [];
+  for (const field of MEASUREMENT_FIELDS) {
+    let v = num(raw[field], 0, 10_000);
+    if (v == null && field === 'weight_kg') {
+      const lb = num(raw.weight_lb, 0, 2000);
+      if (lb != null) v = lb * KG_PER_LB;
+    }
+    if (v == null && field.endsWith('_cm')) {
+      const inches = num(raw[field.replace(/_cm$/, '_in')], 0, 500);
+      if (inches != null) v = inches * CM_PER_IN;
+    }
+    if (v == null) continue;
+    const [min, max] = MEASUREMENT_LIMITS[field];
+    if (v < min || v > max) outOfRange.push(field);
+    else values[field] = round1(v);
+  }
+  if (outOfRange.length) return `measurement on ${d.date}: ${outOfRange.join(', ')} out of range`;
+  if (!Object.keys(values).length) return `measurement on ${d.date}: no values`;
+  return { date: d.date, values };
+}
+
+function parseTemplateExercise(raw: Record<string, unknown>): ImportedTemplateExercise | string {
+  const name = str(raw.name, 110);
+  if (!name) return 'an exercise without a name';
+  let repRange: string | null = null;
+  let reps: number | null = num(raw.reps, 0, 1000);
+  if (reps == null && typeof raw.reps === 'string') {
+    const m = raw.reps.match(/^\s*(\d+)\s*[-–to]+\s*(\d+)\s*$/);
+    if (m) {
+      reps = Number(m[1]);
+      repRange = `${m[1]}–${m[2]}`;
+    }
+  }
+  const lb = num(raw.weight_lb, 0, 3000);
+  const weight = num(raw.weight_kg, 0, 1500) ?? (lb != null ? round1(lb * KG_PER_LB) : null);
+  let sets: TemplateSet[] = [];
+  if (Array.isArray(raw.sets)) {
+    sets = raw.sets
+      .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+      .map(parseSet)
+      .filter((x): x is ImportedSet => !!x)
+      .map((x) => ({ type: x.type, weight_kg: x.weight_kg, reps: x.reps }));
+  } else {
+    const count = num(raw.sets, 1, 20) ?? 3;
+    sets = Array.from({ length: Math.round(count) }, () => ({ type: 'working' as SetType, weight_kg: weight, reps: reps == null ? null : Math.round(reps) }));
+  }
+  if (!sets.length) return `${name}: no sets`;
+  const base = parseExercise({ ...raw, sets: [{ reps: 1 }] });
+  const rest = num(raw.rest_sec ?? raw.rest_seconds, 0, 900);
+  const noteParts = [repRange ? `${repRange} reps` : null, str(raw.notes, 300)].filter(Boolean);
+  return {
+    name,
+    muscle: typeof base === 'string' ? null : base.muscle,
+    equipment: typeof base === 'string' ? null : base.equipment,
+    exerciseType: typeof base === 'string' ? null : base.exerciseType,
+    sets,
+    repRange,
+    restSeconds: rest == null ? null : Math.round(rest),
+    notes: noteParts.length ? noteParts.join(' · ') : null,
+  };
+}
+
+function parseProgram(raw: Record<string, unknown>, problems: string[]): ImportedProgram | string {
+  const name = str(raw.name, 80) ?? 'Program';
+  const days: ImportedProgram['days'] = [];
+  const rawDays = Array.isArray(raw.days) ? raw.days : Array.isArray(raw.exercises) ? [{ name, exercises: raw.exercises }] : [];
+  rawDays.forEach((d, i) => {
+    if (!d || typeof d !== 'object') return;
+    const day = d as Record<string, unknown>;
+    const dayName = str(day.name, 60) ?? `Day ${i + 1}`;
+    const exercises: ImportedTemplateExercise[] = [];
+    for (const e of Array.isArray(day.exercises) ? day.exercises : []) {
+      if (!e || typeof e !== 'object') continue;
+      const parsed = parseTemplateExercise(e as Record<string, unknown>);
+      if (typeof parsed === 'string') problems.push(`${name} – ${dayName}: ${parsed}`);
+      else exercises.push(parsed);
+    }
+    if (exercises.length) days.push({ name: dayName, exercises });
+    else problems.push(`${name} – ${dayName}: no exercises`);
+  });
+  if (!days.length) return `${name}: no training days`;
+  return { name, days };
+}
+
+function parseMealPlan(raw: Record<string, unknown>, todayKey: ISODate, problems: string[]): ImportedMealPlan | string {
+  const name = str(raw.name, 60) ?? 'Meal plan';
+  const meals: ImportedPlanMeal[] = [];
+  for (const m of Array.isArray(raw.meals) ? raw.meals : []) {
+    if (!m || typeof m !== 'object') continue;
+    const meal = m as Record<string, unknown>;
+    const mealKey = typeof meal.meal === 'string' ? meal.meal.trim().toLowerCase() : '';
+    const type = MEAL_ALIASES[mealKey] ?? (MEALS.includes(mealKey as MealType) ? (mealKey as MealType) : 'snacks');
+    const day = str(meal.day, 30) ?? '';
+    const mealName = str(meal.name, 80);
+    const foods: ImportedFood[] = [];
+    const rawFoods = Array.isArray(meal.foods) ? meal.foods : Array.isArray(meal.items) ? meal.items : [meal];
+    for (const f of rawFoods) {
+      if (!f || typeof f !== 'object') continue;
+      const parsed = parseFood({ ...(f as Record<string, unknown>), date: undefined, meal: type }, todayKey, type);
+      if (typeof parsed === 'string') problems.push(`${name}: ${parsed}`);
+      else foods.push(parsed);
+    }
+    if (!foods.length) {
+      problems.push(`${name}: ${[day, mealName].filter(Boolean).join(' ') || 'a meal'} has no foods with calories`);
+      continue;
+    }
+    meals.push({ day, meal: type, name: mealName ?? foods.map((f) => f.name).join(', ').slice(0, 80), foods });
+  }
+  const shopping = (Array.isArray(raw.shopping_list) ? raw.shopping_list : [])
+    .map((x) => (typeof x === 'string' ? str(x, 120) : x && typeof x === 'object' ? str([(x as Record<string, unknown>).name, (x as Record<string, unknown>).amount].filter(Boolean).join(', '), 120) : null))
+    .filter((x): x is string => !!x)
+    .slice(0, 200);
+  if (!meals.length) return `${name}: no meals`;
+  return { name, meals, shopping };
+}
+
 function fingerprintOf(s: string): string {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
@@ -280,8 +453,32 @@ export function parseClaudeReply(text: string, opts: { today?: ISODate; now?: Da
     if (typeof parsed === 'string') problems.push(parsed);
     else workouts.push(parsed);
   }
-  if (!foods.length && !workouts.length && !problems.length) return { error: 'nothing' };
-  return { foods, workouts, problems, fingerprint: fingerprintOf(JSON.stringify({ foods, workouts })) };
+  const measurements: ImportedMeasurement[] = [];
+  const rawMeasurements = Array.isArray(obj.measurements) ? obj.measurements : obj.measurement && typeof obj.measurement === 'object' ? [obj.measurement] : [];
+  for (const m of rawMeasurements) {
+    if (!m || typeof m !== 'object') continue;
+    const parsed = parseMeasurement(m as Record<string, unknown>, todayKey);
+    if (typeof parsed === 'string') problems.push(parsed);
+    else measurements.push(parsed);
+  }
+  const programs: ImportedProgram[] = [];
+  const rawPrograms = Array.isArray(obj.programs) ? obj.programs : obj.program && typeof obj.program === 'object' ? [obj.program] : [];
+  for (const p of rawPrograms) {
+    if (!p || typeof p !== 'object') continue;
+    const parsed = parseProgram(p as Record<string, unknown>, problems);
+    if (typeof parsed === 'string') problems.push(parsed);
+    else programs.push(parsed);
+  }
+  let mealPlan: ImportedMealPlan | null = null;
+  if (obj.meal_plan && typeof obj.meal_plan === 'object') {
+    const parsed = parseMealPlan(obj.meal_plan as Record<string, unknown>, todayKey, problems);
+    if (typeof parsed === 'string') problems.push(parsed);
+    else mealPlan = parsed;
+  }
+  if (!foods.length && !workouts.length && !measurements.length && !programs.length && !mealPlan && !problems.length) return { error: 'nothing' };
+  // Older (food + workout only) blocks keep the fingerprint they had before.
+  const extra = measurements.length || programs.length || mealPlan ? { measurements, programs, mealPlan } : {};
+  return { foods, workouts, measurements, programs, mealPlan, problems, fingerprint: fingerprintOf(JSON.stringify({ foods, workouts, ...extra })) };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -391,6 +588,28 @@ export function workoutStart(w: ImportedWorkout, now = new Date()): Date {
   return new Date(y, m - 1, d, 12, 0);
 }
 
+/** Library id for an imported exercise; queues a new custom exercise (once per name) when none matched. */
+function exerciseIdFor(
+  imported: { name: string; muscle: MuscleGroup | null; equipment: string | null },
+  type: ExerciseType,
+  match: Exercise | null,
+  created: Map<string, string>,
+  changes: Change[],
+): string {
+  if (match) return match.id;
+  const key = normalizeName(imported.name);
+  const existing = created.get(key);
+  if (existing) return existing;
+  const custom = buildInsert('exercise_library', {
+    name: imported.name, name_ar: null, primary_muscle: imported.muscle ?? 'abs', secondary_muscles: [],
+    equipment: imported.equipment ?? 'other', exercise_type: type, category: 'strength', level: null, mechanic: null,
+    instructions: [], images: [], source: 'user', source_ref: null,
+  });
+  changes.push({ table: 'exercise_library', row: custom });
+  created.set(key, custom.id);
+  return custom.id;
+}
+
 export function applyWorkout(w: ImportedWorkout, plans: ExercisePlan[], now = new Date()): string {
   const start = workoutStart(w, now);
   const end = new Date(start.getTime() + (w.durationMin ?? 0) * 60_000);
@@ -402,21 +621,7 @@ export function applyWorkout(w: ImportedWorkout, plans: ExercisePlan[], now = ne
   const changes: Change[] = [{ table: 'workout_sessions', row: session }];
   const created = new Map<string, string>();
   plans.forEach(({ imported, match }, order) => {
-    let exerciseId = match?.id;
-    if (!exerciseId) {
-      const key = normalizeName(imported.name);
-      exerciseId = created.get(key);
-      if (!exerciseId) {
-        const custom = buildInsert('exercise_library', {
-          name: imported.name, name_ar: null, primary_muscle: imported.muscle ?? 'abs', secondary_muscles: [],
-          equipment: imported.equipment ?? 'other', exercise_type: inferType(imported), category: 'strength', level: null, mechanic: null,
-          instructions: [], images: [], source: 'user', source_ref: null,
-        });
-        changes.push({ table: 'exercise_library', row: custom });
-        exerciseId = custom.id;
-        created.set(key, exerciseId);
-      }
-    }
+    const exerciseId = exerciseIdFor(imported, inferType(imported), match, created, changes);
     const we = buildInsert('workout_exercises', {
       session_id: session.id, exercise_id: exerciseId, sort_order: order, superset_group: null, rest_seconds: null, notes: null,
     });
@@ -435,6 +640,92 @@ export function applyWorkout(w: ImportedWorkout, plans: ExercisePlan[], now = ne
   // Same path as finishing a live workout: totals and personal records against earlier workouts.
   finishWorkout(session.id, w.notes, end.toISOString());
   return session.id;
+}
+
+// ---------------------------------------------------------------------------------------
+// Measurements, programs, meal plans
+// ---------------------------------------------------------------------------------------
+export function applyMeasurements(list: ImportedMeasurement[]): number {
+  const today_ = today();
+  const changes: Change[] = list.map((m) => ({
+    table: 'body_measurements' as const,
+    row: buildInsert('body_measurements', {
+      date: m.date, measured_at: m.date === today_ ? nowIso() : new Date(`${m.date}T12:00:00`).toISOString(),
+      weight_kg: m.values.weight_kg ?? null, body_fat_pct: m.values.body_fat_pct ?? null, waist_cm: m.values.waist_cm ?? null,
+      chest_cm: m.values.chest_cm ?? null, arms_cm: m.values.arms_cm ?? null, thighs_cm: m.values.thighs_cm ?? null,
+      hips_cm: m.values.hips_cm ?? null, neck_cm: m.values.neck_cm ?? null, source: 'manual', healthkit_uuid: null, notes: null,
+    }),
+  }));
+  commit(changes);
+  return changes.length;
+}
+
+function inferTemplateType(e: ImportedTemplateExercise): ExerciseType {
+  if (e.exerciseType) return e.exerciseType;
+  if (e.equipment === 'bodyweight' && e.sets.every((x) => !x.weight_kg)) return 'bodyweight_reps';
+  return 'weight_reps';
+}
+
+export interface ProgramPlan {
+  program: ImportedProgram;
+  /** per day, per exercise: matched library exercise or null (new) */
+  matches: (Exercise | null)[][];
+}
+
+export function planProgram(program: ImportedProgram, library: Exercise[]): ProgramPlan {
+  return { program, matches: program.days.map((d) => d.exercises.map((e) => matchExercise(e.name, library, e.equipment))) };
+}
+
+export const templateName = (program: ImportedProgram, day: { name: string }) =>
+  (program.days.length === 1 ? day.name : `${program.name}: ${day.name}`).slice(0, 120);
+
+/** Saves each training day as a routine (template) on the Workouts tab. */
+export function applyProgram({ program, matches }: ProgramPlan): WorkoutTemplate[] {
+  const changes: Change[] = [];
+  const created = new Map<string, string>();
+  let order = getRows('workout_templates').reduce((m, t) => Math.max(m, t.sort_order), -1) + 1;
+  const templates: WorkoutTemplate[] = [];
+  program.days.forEach((day, d) => {
+    const tpl = buildInsert('workout_templates', { name: templateName(program, day), split: 'custom', notes: `From Claude: ${program.name}`.slice(0, 500), sort_order: order++, last_used_at: null });
+    changes.push({ table: 'workout_templates', row: tpl });
+    templates.push(tpl);
+    day.exercises.forEach((e, i) => {
+      const exerciseId = exerciseIdFor(e, inferTemplateType(e), matches[d][i], created, changes);
+      changes.push({
+        table: 'workout_template_exercises',
+        row: buildInsert('workout_template_exercises', {
+          template_id: tpl.id, exercise_id: exerciseId, sort_order: i, superset_group: null, rest_seconds: e.restSeconds, sets: e.sets, notes: e.notes,
+        }),
+      });
+    });
+  });
+  commit(changes);
+  return templates;
+}
+
+export const planMealName = (m: ImportedPlanMeal) => (m.day ? `${m.day}: ${m.name}` : m.name).slice(0, 120);
+
+const toPlanItem = (f: ImportedFood): SavedMealItem => ({
+  food_item_id: null, recipe_id: null, name: displayFoodName(f), brand: null, quantity: 1, unit: 'serving', base_quantity: 1,
+  source: 'quick_add', is_verified: false, is_estimated: !f.fromLabel,
+  calories: f.calories, protein_g: f.protein_g, carbs_g: f.carbs_g, fat_g: f.fat_g, fiber_g: f.fiber_g, sugar_g: null, sat_fat_g: null, sodium_mg: null,
+});
+
+/**
+ * Saves each planned meal as a saved meal (log it in one tap) and returns them in plan order.
+ * `replaceIds`: saved meals of the previous plan to remove.
+ */
+export function applyMealPlan(plan: ImportedMealPlan, replaceIds: string[] = []): SavedMeal[] {
+  const changes: Change[] = [];
+  const state = useDb.getState();
+  for (const id of replaceIds) {
+    const old = state.meals[id];
+    if (old && !old.deleted_at) changes.push({ table: 'meals', row: buildUpdate('meals', id, { deleted_at: nowIso() })! });
+  }
+  const saved = plan.meals.map((m) => buildInsert('meals', { name: planMealName(m), default_meal: m.meal, items: m.foods.map(toPlanItem) }));
+  saved.forEach((row) => changes.push({ table: 'meals', row }));
+  commit(changes);
+  return saved;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -462,4 +753,25 @@ export async function rememberImport(fingerprint: string): Promise<void> {
   } catch {
     // Only used for a warning; failing to store it is harmless.
   }
+}
+
+// ---------------------------------------------------------------------------------------
+// Which version of the instructions the user last copied (to say when they changed)
+// ---------------------------------------------------------------------------------------
+const instructionsKey = () => `forma:v1:${useDb.getState().userId}:claude-instructions-version`;
+
+/** True when the user set Claude up with older instructions and should copy them again. */
+export async function instructionsOutdated(): Promise<boolean> {
+  try {
+    const [version, imports] = await Promise.all([AsyncStorage.getItem(instructionsKey()), AsyncStorage.getItem(importsKey())]);
+    const copied = version ? Number(version) : 0;
+    const usedBefore = !!imports && imports !== '{}';
+    return copied < IMPORT_VERSION && (copied > 0 || usedBefore);
+  } catch {
+    return false;
+  }
+}
+
+export async function markInstructionsCopied(): Promise<void> {
+  await AsyncStorage.setItem(instructionsKey(), String(IMPORT_VERSION)).catch(() => undefined);
 }

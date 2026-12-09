@@ -76,3 +76,22 @@ export function warmupRamp(workingKg: number, increment = 2.5): { weight_kg: num
   const steps: [number, number][] = [[0.4, 8], [0.6, 5], [0.8, 3]];
   return steps.map(([pct, reps]) => ({ weight_kg: Math.max(increment, Math.round((workingKg * pct) / increment) * increment), reps }));
 }
+
+/**
+ * Weekly sets per muscle group: each completed working set counts 1 for the exercise's
+ * primary muscle and 0.5 for each secondary muscle (a common way to credit compound lifts).
+ */
+export function setsPerMuscle(
+  sets: { exerciseId: string; setType: string }[],
+  lookup: (id: string) => { primary_muscle: string; secondary_muscles: string[] } | undefined,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of sets) {
+    if (s.setType === 'warmup') continue;
+    const e = lookup(s.exerciseId);
+    if (!e) continue;
+    out[e.primary_muscle] = (out[e.primary_muscle] ?? 0) + 1;
+    for (const m of e.secondary_muscles) if (m !== e.primary_muscle) out[m] = (out[m] ?? 0) + 0.5;
+  }
+  return out;
+}

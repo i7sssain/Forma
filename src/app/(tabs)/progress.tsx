@@ -70,6 +70,7 @@ export default function ProgressTab() {
       </Card>
 
       <Section>
+        <Row icon="calendar" iconColor={theme.strength} title={t('weekly.title')} subtitle={t('weekly.rowHint')} chevron onPress={() => router.push('/progress/weekly')} testID="row-weekly" />
         <Row icon="scale" iconColor={theme.primary} title={t('progress.weight')} value={t('progress.entriesCount', { count: weights.length })} chevron onPress={() => router.push('/progress/weight')} />
         <Row icon="ruler" iconColor={theme.protein} title={t('progress.measurements')} chevron onPress={() => router.push('/progress/measurements')} />
         <Row icon="photo" iconColor={theme.fat} title={t('progress.photos')} value={String(photos.length)} chevron onPress={() => router.push('/progress/photos')} />

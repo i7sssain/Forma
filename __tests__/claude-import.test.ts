@@ -1,4 +1,4 @@
-import { applyFoods, applyWorkout, CLAUDE_INSTRUCTIONS, exerciseLibrary, extractJson, matchExercise, parseClaudeReply, planExercises, type ParsedImport } from '@/features/claudeImport';
+import { applyFoods, applyMealPlan, applyMeasurements, applyProgram, applyWorkout, CLAUDE_INSTRUCTIONS, planProgram, exerciseLibrary, extractJson, matchExercise, parseClaudeReply, planExercises, type ParsedImport } from '@/features/claudeImport';
 import { BUILTIN_EXERCISES } from '@/features/workouts';
 import { getRows, useDb } from '@/store/db';
 
@@ -155,5 +155,75 @@ describe('adding to the diary', () => {
     expect(custom[0]).toMatchObject({ name: 'Zercher carry walk', primary_muscle: 'back', exercise_type: 'duration', source: 'user' });
     expect(getRows('workout_sets').every((x) => x.completed)).toBe(true);
     expect(getRows('workout_exercises')).toHaveLength(3);
+  });
+});
+
+describe('weight, programs and meal plans from Claude', () => {
+  beforeEach(() => {
+    useDb.setState({ userId: 'u1', hydrated: true, meals: {}, body_measurements: {}, workout_templates: {}, workout_template_exercises: {}, exercise_library: {}, outbox: {} });
+  });
+
+  it('still reads version-1 blocks the same way (same fingerprint)', () => {
+    const r = ok(reply({ forma: 1, foods: [{ name: 'Rice', calories: 200 }] }));
+    expect(r.measurements).toEqual([]);
+    expect(r.programs).toEqual([]);
+    expect(r.mealPlan).toBeNull();
+  });
+
+  it('reads and logs weigh-ins, converting pounds and inches, and rejects impossible values', () => {
+    const r = ok(reply({ measurements: [
+      { weight_kg: 81.24, waist_cm: 86 },
+      { date: 'yesterday', weight_lb: 180, waist_in: 34 },
+      { weight_kg: 900 },
+    ] }));
+    expect(r.measurements).toEqual([
+      { date: TODAY, values: { weight_kg: 81.2, waist_cm: 86 } },
+      { date: '2026-12-08', values: { weight_kg: 81.6, waist_cm: 86.4 } },
+    ]);
+    expect(r.problems[0]).toContain('weight_kg out of range');
+    expect(applyMeasurements(r.measurements)).toBe(2);
+    expect(getRows('body_measurements').map((m) => m.weight_kg).sort()).toEqual([81.2, 81.6]);
+  });
+
+  it('saves a program as one routine per day, with rep ranges kept as notes', () => {
+    const r = ok(reply({ programs: [{ name: 'Upper/Lower', days: [
+      { name: 'Upper A', exercises: [
+        { name: 'Barbell Bench Press', muscle: 'chest', equipment: 'barbell', sets: 4, reps: '6-8', rest_sec: 120 },
+        { name: 'Cable face pull variation X', muscle: 'shoulders', equipment: 'cable', sets: 3, reps: 15 },
+      ] },
+      { name: 'Lower A', exercises: [{ name: 'Barbell Squat', muscle: 'quadriceps', sets: 3, reps: '5' }] },
+    ] }] }));
+    const p = r.programs[0];
+    expect(p.days[0].exercises[0]).toMatchObject({ repRange: '6–8', restSeconds: 120, notes: '6–8 reps' });
+    expect(p.days[0].exercises[0].sets).toEqual(Array(4).fill({ type: 'working', weight_kg: null, reps: 6 }));
+    const templates = applyProgram(planProgram(p, exerciseLibrary()));
+    expect(templates.map((t) => t.name)).toEqual(['Upper/Lower: Upper A', 'Upper/Lower: Lower A']);
+    expect(getRows('workout_template_exercises')).toHaveLength(3);
+    expect(getRows('exercise_library').map((e) => e.name)).toEqual(['Cable face pull variation X']);
+  });
+
+  it('saves a meal plan as saved meals marked as estimates, and can replace the previous plan', () => {
+    const plan = {
+      name: 'Week 1',
+      meals: [
+        { day: 'Sunday', meal: 'breakfast', name: 'Oats', foods: [{ name: 'Rolled oats', amount: '60 g', calories: 228, protein_g: 8, carbs_g: 40, fat_g: 4 }, { name: 'Banana', calories: 105 }] },
+        { day: 'Sunday', meal: 'lunch', name: 'Chicken rice', foods: [{ name: 'Chicken', calories: 250 }] },
+        { day: 'Monday', meal: 'dinner', name: 'Mystery', foods: [{ name: 'No calories' }] },
+      ],
+      shopping_list: ['Rolled oats, 500 g', { name: 'Bananas', amount: '6' }],
+    };
+    const r = ok(reply({ meal_plan: plan }));
+    expect(r.mealPlan!.meals).toHaveLength(2);
+    expect(r.mealPlan!.shopping).toEqual(['Rolled oats, 500 g', 'Bananas, 6']);
+    expect(r.problems.some((x) => x.includes('Mystery'))).toBe(true);
+    const first = applyMealPlan(r.mealPlan!);
+    expect(first.map((m) => m.name)).toEqual(['Sunday: Oats', 'Sunday: Chicken rice']);
+    expect(first[0].items[0]).toMatchObject({ name: 'Rolled oats (60 g)', calories: 228, is_estimated: true, source: 'quick_add' });
+    const second = applyMealPlan(r.mealPlan!, first.map((m) => m.id));
+    expect(getRows('meals').map((m) => m.id).sort()).toEqual(second.map((m) => m.id).sort());
+  });
+
+  it('documents the new kinds in the instructions', () => {
+    for (const field of ['"measurements"', '"programs"', '"meal_plan"', '"shopping_list"', '"rest_sec"', '"weight_lb"']) expect(CLAUDE_INSTRUCTIONS).toContain(field);
   });
 });

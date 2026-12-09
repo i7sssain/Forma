@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MuscleMap } from '@/components/MuscleMap';
 import { Button, Card, EmptyState, Icon, Row, Screen, Section, Txt } from '@/components/ui';
 import { useProfile, useUnits } from '@/features/profile';
 import {
@@ -100,6 +101,8 @@ export default function WorkoutsTab() {
         </View>
         <Txt variant="caption" color="textTertiary">{t('workouts.last8Weeks')}</Txt>
       </Card>
+
+      <MuscleMap />
 
       <Section
         title={t('workouts.templates')}

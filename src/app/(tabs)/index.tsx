@@ -1,21 +1,24 @@
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackupReminder } from '@/components/BackupReminder';
 import { DayPicker } from '@/components/DayPicker';
 import { Diary } from '@/components/Diary';
 import { SyncPill } from '@/components/SyncPill';
 import { Banner, Button, Card, Icon, ProgressBar, ProgressRing, Screen, Txt, type IconName } from '@/components/ui';
 import { addWater, useDailyActivity, useWaterForDate } from '@/features/body';
+import { daySummaryFor } from '@/features/daySummary';
 import { refreshFromHealth } from '@/features/health';
 import { useDayNutrition, useGoalForDate } from '@/features/nutrition';
 import { useProfile, useUnits } from '@/features/profile';
 import { useActiveSession, useCompletedSessions, workoutDateKey } from '@/features/workouts';
 import { haptics } from '@/lib/haptics';
 import { macroSplit } from '@/lib/nutrition';
-import { formatDuration } from '@/lib/dates';
+import { formatDuration, today } from '@/lib/dates';
 import { syncNow } from '@/store/sync';
 import { useSelectedDate } from '@/store/ui';
 import { radius, spacing, useTheme } from '@/theme';
@@ -52,6 +55,7 @@ export default function Today() {
         <SyncPill />
       </View>
       <DayPicker />
+      <BackupReminder />
       {goal ? <CalorieCard totals={day.totals} goal={goal} exerciseKcal={activity?.active_energy_kcal ?? null} addExercise={profile.add_exercise_calories} /> : (
         <Banner tone="warning" message={t('today.noGoal')} action={<Button size="sm" full={false} title={t('settings.nutritionTargets')} onPress={() => router.push('/settings/goals')} />} />
       )}
@@ -62,10 +66,37 @@ export default function Today() {
         <Txt variant="subhead" color="textSecondary" tabular>{t('today.totalKcal', { kcal: Math.round(day.totals.calories) })}</Txt>
       </View>
       <Button testID="today-add-food" icon="plus" title={t('food.addFood')} onPress={() => router.push({ pathname: '/food/add', params: { meal: suggestMeal(), date } })} />
-      <Button testID="today-add-claude" variant="tinted" icon="sparkles" title={t('claude.entry')} onPress={() => router.push('/claude')} />
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <Button testID="today-add-claude" size="md" variant="tinted" icon="sparkles" title={t('claude.entry')} onPress={() => router.push('/claude')} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <CopyDayButton date={date} />
+        </View>
+      </View>
       <Diary day={day} date={date} />
       <View style={{ height: spacing.xl, backgroundColor: theme.background }} />
     </Screen>
+  );
+}
+
+function CopyDayButton({ date }: { date: string }) {
+  const { t } = useTranslation();
+  const profile = useProfile();
+  const [copied, setCopied] = useState<string | null>(null);
+  return (
+    <Button
+      testID="today-copy-day"
+      size="md"
+      variant="secondary"
+      icon={copied === date ? 'check' : 'copy'}
+      title={copied === date ? t('claude.dayCopied') : t('claude.copyDay')}
+      onPress={async () => {
+        await Clipboard.setStringAsync(daySummaryFor(date, today(), profile));
+        haptics.success();
+        setCopied(date);
+      }}
+    />
   );
 }
 
