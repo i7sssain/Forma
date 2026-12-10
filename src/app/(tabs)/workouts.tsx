@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MuscleMap } from '@/components/MuscleMap';
 import { Button, Card, EmptyState, Icon, Row, Screen, Section, Txt } from '@/components/ui';
 import { useProfile, useUnits } from '@/features/profile';
+import { logRepeatAsDone, repeatableWorkouts } from '@/features/usual';
 import {
-  createSplit, createTemplate, deleteTemplate, startWorkout, useActiveSession, useCompletedSessions, useTemplateExercises, useTemplates,
+  createSplit, createTemplate, deleteTemplate, repeatWorkout, startWorkout, useActiveSession, useCompletedSessions, useTemplateExercises, useTemplates,
 } from '@/features/workouts';
 import { addDays, formatDuration, startOfWeek, today, toDateKey } from '@/lib/dates';
 import { confirm, showActions } from '@/lib/dialogs';
@@ -102,6 +103,10 @@ export default function WorkoutsTab() {
         <Txt variant="caption" color="textTertiary">{t('workouts.last8Weeks')}</Txt>
       </Card>
 
+      <Button testID="workouts-say" variant="tinted" icon="mic" title={t('say.workoutEntry')} onPress={() => router.push('/say')} />
+
+      <RepeatSection activeId={active?.id} />
+
       <MuscleMap />
 
       <Section
@@ -141,6 +146,54 @@ export default function WorkoutsTab() {
         <Row icon="chart" title={t('analytics.title')} chevron onPress={() => router.push({ pathname: '/progress/analytics', params: { section: 'training' } })} />
       </Section>
     </Screen>
+  );
+}
+
+/** "Repeat a workout": start the same sets again, or log them as done if you trained without tracking. */
+function RepeatSection({ activeId }: { activeId: string | undefined }) {
+  const { t } = useTranslation();
+  const sessions = useCompletedSessions(); // re-render when workouts change
+  const list = useMemo(() => (sessions.length ? repeatableWorkouts(3) : []), [sessions]);
+  const [logged, setLogged] = useState<string | null>(null);
+  if (!list.length) return null;
+  return (
+    <Section title={t('usual.repeatTitle')} footer={logged ? t('usual.repeatLogged', { name: logged }) : t('usual.repeatHint')}>
+      {list.map((s) => (
+        <Row
+          key={s.id}
+          testID={`repeat-${s.name}`}
+          icon="repeat"
+          title={s.name}
+          subtitle={`${shortDate(s.started_at)} · ${t('workouts.setsCount', { count: s.total_sets ?? 0 })}`}
+          chevron
+          onPress={() =>
+            showActions(s.name, [
+              {
+                label: t('usual.repeatStart'),
+                onPress: async () => {
+                  if (activeId) {
+                    if (await confirm(t('workouts.alreadyActive'), t('workouts.alreadyActiveMessage'), t('workouts.resume'), false)) router.push('/workout/active');
+                    return;
+                  }
+                  repeatWorkout(s.id);
+                  haptics.medium();
+                  router.push('/workout/active');
+                },
+              },
+              {
+                label: t('usual.repeatDone'),
+                onPress: () => {
+                  if (logRepeatAsDone(s.id)) {
+                    haptics.success();
+                    setLogged(s.name);
+                  }
+                },
+              },
+            ])
+          }
+        />
+      ))}
+    </Section>
   );
 }
 

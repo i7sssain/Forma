@@ -1,36 +1,36 @@
 {
   "base": "http://localhost:8090/Forma",
-  "ranAt": "2026-12-09T21:31:06.189Z",
+  "ranAt": "2026-12-10T05:21:48.775Z",
   "results": [
     {
       "name": "cold start shows Welcome",
       "ok": true,
-      "ms": 1089
+      "ms": 1049
     },
     {
       "name": "continue on this device → onboarding",
       "ok": true,
-      "ms": 384
+      "ms": 385
     },
     {
       "name": "onboarding computes targets with Mifflin-St Jeor",
       "ok": true,
-      "ms": 34867
+      "ms": 34790
     },
     {
       "name": "set 2000 kcal in Profile › Nutrition targets",
       "ok": true,
-      "ms": 3452
+      "ms": 3430
     },
     {
       "name": "search returns the USDA result, labelled with its source",
       "ok": true,
-      "ms": 972
+      "ms": 1410
     },
     {
       "name": "150 g recalculates to 247.5 kcal / 46.5 P / 0 C / 5.4 F",
       "ok": true,
-      "ms": 1990
+      "ms": 2000
     },
     {
       "name": "Today shows consumed 248 kcal and 1,752 remaining",
@@ -40,90 +40,121 @@
     {
       "name": "entry is in the Lunch section of the diary",
       "ok": true,
-      "ms": 496
+      "ms": 507
     },
     {
       "name": "entry persists after the app is reopened",
       "ok": true,
-      "ms": 1368
+      "ms": 1378
     },
     {
       "name": "start an empty workout and add bench press",
       "ok": true,
-      "ms": 2041
+      "ms": 2059
     },
     {
       "name": "log 3 × 8 @ 60 kg and complete each set",
       "ok": true,
-      "ms": 2699
+      "ms": 2713
     },
     {
       "name": "finish shows the summary with 1,440 kg volume",
       "ok": true,
-      "ms": 639
+      "ms": 636
     },
     {
       "name": "workout history lists the session with its sets",
       "ok": true,
-      "ms": 1412
+      "ms": 1382
     },
     {
       "name": "record two weigh-ins and see the chart and trend update",
       "ok": true,
-      "ms": 4502
+      "ms": 4899
     },
     {
       "name": "copy instructions, paste a Claude reply and see an honest preview",
       "ok": true,
-      "ms": 1998
+      "ms": 1986
     },
     {
       "name": "adding logs 860 kcal more and the workout on its own day",
       "ok": true,
-      "ms": 1494
+      "ms": 1907
     },
     {
       "name": "pasting the same reply again warns before logging twice",
       "ok": true,
-      "ms": 1058
+      "ms": 1053
     },
     {
       "name": "\"Copy my day\" puts a summary of the real numbers on the clipboard",
       "ok": true,
-      "ms": 776
+      "ms": 780
     },
     {
       "name": "a reply with weight, a program and a meal plan is previewed and added",
       "ok": true,
-      "ms": 1378
+      "ms": 1830
     },
     {
       "name": "meal plan: tick the shopping list and log a planned meal",
       "ok": true,
-      "ms": 768
+      "ms": 733
     },
     {
       "name": "program routines are on the Workouts tab and the muscle map counts this week",
       "ok": true,
-      "ms": 598
+      "ms": 595
     },
     {
       "name": "weekly report shows the week and asks for more data before suggesting a target",
       "ok": true,
-      "ms": 894
+      "ms": 886
     },
     {
       "name": "backup saves a file, and restoring it changes nothing that is already there",
       "ok": true,
-      "ms": 1839
+      "ms": 1864
+    },
+    {
+      "name": "a sentence is matched with foods logged before; a new food asks for its calories once",
+      "ok": true,
+      "ms": 2879
+    },
+    {
+      "name": "\"falafel wrap\" is remembered next time",
+      "ok": true,
+      "ms": 512
+    },
+    {
+      "name": "today offers \"same dinner as yesterday\" and logs it in one tap, with undo",
+      "ok": true,
+      "ms": 1097
+    },
+    {
+      "name": "a workout sentence uses the library and the last weight when none is said",
+      "ok": true,
+      "ms": 2003
+    },
+    {
+      "name": "repeat a past workout as already done today",
+      "ok": true,
+      "ms": 1058
     },
     {
       "name": "switching to Arabic renders RTL UI",
       "ok": true,
-      "ms": 5315
+      "ms": 5285
+    },
+    {
+      "name": "Arabic sentence: «تغديت كبسة دجاج وبيضتين» finds the English entries and counts two",
+      "ok": true,
+      "ms": 1933
     }
   ],
   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
     "Failed to load resource: the server responded with a status of 404 (Not Found)",
     "Failed to load resource: the server responded with a status of 404 (Not Found)"
   ]

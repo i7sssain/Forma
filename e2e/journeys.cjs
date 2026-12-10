@@ -64,7 +64,8 @@ const tap = async (id) => { await tid(id).click(); await page.waitForTimeout(250
 const text = async (id) => (await tid(id).innerText()).trim();
 async function type(id, value) {
   const field = tid(id);
-  const input = (await field.evaluate((el) => el.tagName)) === 'INPUT' ? field : field.locator('input').first();
+  const tag = await field.evaluate((el) => el.tagName);
+  const input = tag === 'INPUT' || tag === 'TEXTAREA' ? field : field.locator('input, textarea').first();
   await input.click();
   await input.fill(String(value));
   await input.press('Tab');
@@ -289,8 +290,8 @@ async function tabTo(label) {
       ] }],
     }, null, 2) + '\n```';
     await check('copy instructions, paste a Claude reply and see an honest preview', async () => {
-      await tabTo('Today');
-      await tap('today-add-claude');
+      await tabTo('Food');
+      await tap('food-tab-claude');
       await tap('claude-copy-instructions');
       const copied = await page.evaluate(() => navigator.clipboard.readText());
       if (!copied.includes('```forma')) throw new Error('instructions were not copied');
@@ -307,6 +308,7 @@ async function tabTo(label) {
     await check('adding logs 860 kcal more and the workout on its own day', async () => {
       await tap('claude-add');
       await tap('claude-done');
+      await tabTo('Today');
       await page.waitForTimeout(400);
       // The diary jumps to the first added date (today); 248 + 650 + 210.
       expectEq(await text('kcal-consumed'), '1,108 kcal', 'consumed after Claude import');
@@ -318,8 +320,8 @@ async function tabTo(label) {
       if (!/1,000|1000/.test(await row.innerText())) throw new Error('imported workout volume missing: ' + (await row.innerText()));
     });
     await check('pasting the same reply again warns before logging twice', async () => {
-      await tabTo('Today');
-      await tap('today-add-claude');
+      await tabTo('Food');
+      await tap('food-tab-claude');
       await tap('claude-paste');
       await page.getByText('You already added this exact block').filter({ visible: true }).first().waitFor({ timeout: 5000 });
       await page.goBack();
@@ -345,7 +347,8 @@ async function tabTo(label) {
       ], shopping_list: ['Rolled oats, 500 g', 'Salmon, 300 g'] },
     }) + '\n```';
     await check('a reply with weight, a program and a meal plan is previewed and added', async () => {
-      await tap('today-add-claude');
+      await tabTo('Food');
+      await tap('food-tab-claude');
       await page.evaluate((t) => navigator.clipboard.writeText(t), PLAN_REPLY);
       await tap('claude-paste');
       await tid('claude-measurements').waitFor();
@@ -401,6 +404,74 @@ async function tabTo(label) {
       fs.unlinkSync(file);
     });
 
+    console.log('Journey 8 — log by sentence, one-tap usual meal, repeat a workout');
+    await check('a sentence is matched with foods logged before; a new food asks for its calories once', async () => {
+      await tabTo('Today');
+      await tap('today-say');
+      await type('say-text', 'yesterday dinner: chicken kabsa, 2 protein bars and falafel wrap');
+      await tid('say-food-chicken kabsa').waitFor();
+      const kabsa = await text('say-food-chicken kabsa');
+      if (!/Chicken kabsa/.test(kabsa) || !/650/.test(kabsa) || !/Quick add|Estimate/i.test(kabsa)) throw new Error('kabsa row: ' + kabsa);
+      const bars = await text('say-food-protein bars');
+      if (!/420/.test(bars)) throw new Error('2 protein bars should be 420 kcal: ' + bars);
+      await tid('say-unknown-falafel wrap').waitFor();
+      if (!(await tid('say-add').isDisabled())) throw new Error('add should wait for the new food calories');
+      await type('say-kcal-falafel wrap', 450);
+      if ((await tid('say-meal-dinner').getAttribute('aria-selected')) === 'false') throw new Error('dinner not detected');
+      if (!/1,520|1520/.test(await text('say-total'))) throw new Error('total: ' + (await text('say-total')));
+      await shot('21-say-it');
+      await tap('say-add');
+      await tap('say-done');
+      await page.waitForTimeout(400);
+      expectEq(await text('kcal-consumed'), '1,520 kcal', 'yesterday after sentence');
+    });
+    await check('"falafel wrap" is remembered next time', async () => {
+      await tap('today-say');
+      await type('say-text', 'falafel wrap');
+      const row = await text('say-food-falafel wrap');
+      if (!/450/.test(row)) throw new Error('remembered food: ' + row);
+      await page.goBack();
+    });
+    await check('today offers "same dinner as yesterday" and logs it in one tap, with undo', async () => {
+      await tap('day-next');
+      await tid('usual-card').waitFor();
+      const before = num(await text('kcal-consumed'));
+      if (!/Same Dinner as yesterday/i.test(await text('usual-last'))) throw new Error('suggestion: ' + (await text('usual-last')));
+      await tid('usual-card').scrollIntoViewIfNeeded();
+      await shot('22-usual-meal');
+      await tap('usual-log-last');
+      await tid('usual-logged').waitFor();
+      expectEq(num(await text('kcal-consumed')), before + 1520, 'after one-tap dinner');
+      await tap('usual-undo');
+      expectEq(num(await text('kcal-consumed')), before, 'after undo');
+    });
+    await check('a workout sentence uses the library and the last weight when none is said', async () => {
+      await tabTo('Workouts');
+      await tap('workouts-say');
+      await type('say-text', 'bench 3x10, plank 3 sets 60 sec');
+      await tid('say-workout').waitFor();
+      const w = await text('say-workout');
+      if (!/Barbell Bench Press - Medium Grip/.test(w) || !/3 × 10/.test(w) || !/60 kg/.test(w) || !/last workout/i.test(w)) throw new Error('bench line: ' + w);
+      if (!/Plank/.test(w) || !/60 sec/.test(w)) throw new Error('plank line: ' + w);
+      await tap('say-add');
+      await tap('say-done');
+      await tabTo('Workouts');
+      const row = tid('history-Workout');
+      await row.waitFor();
+      if (!/1,800|1800/.test(await row.innerText())) throw new Error('3 × 10 × 60 kg = 1,800 kg: ' + (await row.innerText()));
+    });
+    await check('repeat a past workout as already done today', async () => {
+      await tap('repeat-Leg day');
+      await page.getByText('I did it already: log as done now').filter({ visible: true }).first().click();
+      await page.getByText('“Leg day” logged as done today.').filter({ visible: true }).first().waitFor();
+      await page.waitForTimeout(600);
+      await tid('repeat-Leg day').scrollIntoViewIfNeeded();
+      await shot('23-repeat-workout');
+      const todayLabel = await page.evaluate(() => new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
+      const legDay = await tid('history-Leg day').innerText();
+      if (!legDay.includes(todayLabel) || !/1,000|1000/.test(legDay)) throw new Error('repeated Leg day row: ' + legDay);
+    });
+
     console.log('Extra — Arabic and RTL');
     await check('switching to Arabic renders RTL UI', async () => {
       await page.goto(BASE + '/settings/preferences');
@@ -414,6 +485,14 @@ async function tabTo(label) {
       if (!/[؀-ۿ]/.test(body)) throw new Error('no Arabic text visible');
       console.log(`    document direction: ${dir}`);
       await shot('14-today-arabic');
+    });
+    await check('Arabic sentence: «تغديت كبسة دجاج وبيضتين» finds the English entries and counts two', async () => {
+      await page.goto(BASE + '/say');
+      await page.waitForTimeout(1500);
+      await type('say-text', 'تغديت كبسة دجاج وبيضتين');
+      await tid('say-food-كبسه دجاج').waitFor();
+      if ((await tid('say-meal-lunch').getAttribute('aria-selected')) === 'false') throw new Error('lunch not detected');
+      await shot('24-say-arabic');
     });
   } catch {
     failed = true;

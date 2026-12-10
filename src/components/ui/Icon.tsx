@@ -73,6 +73,8 @@ const ICONS = {
   paste: ['doc.on.clipboard', 'content_paste'],
   circle: ['circle', 'radio_button_unchecked'],
   checkCircle: ['checkmark.circle.fill', 'check_circle'],
+  mic: ['mic.fill', 'mic'],
+  repeat: ['arrow.clockwise', 'replay'],
 } as const;
 
 export type IconName = keyof typeof ICONS;

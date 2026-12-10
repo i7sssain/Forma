@@ -156,6 +156,7 @@ export function Chip({ label, selected, onPress, testID, color }: { label: strin
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
+      aria-selected={!!selected}
       onPress={() => {
         haptics.tap();
         onPress();

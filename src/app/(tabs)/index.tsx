@@ -9,6 +9,7 @@ import { BackupReminder } from '@/components/BackupReminder';
 import { DayPicker } from '@/components/DayPicker';
 import { Diary } from '@/components/Diary';
 import { SyncPill } from '@/components/SyncPill';
+import { UsualMeal } from '@/components/UsualMeal';
 import { Banner, Button, Card, Icon, ProgressBar, ProgressRing, Screen, Txt, type IconName } from '@/components/ui';
 import { addWater, useDailyActivity, useWaterForDate } from '@/features/body';
 import { daySummaryFor } from '@/features/daySummary';
@@ -68,12 +69,13 @@ export default function Today() {
       <Button testID="today-add-food" icon="plus" title={t('food.addFood')} onPress={() => router.push({ pathname: '/food/add', params: { meal: suggestMeal(), date } })} />
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
-          <Button testID="today-add-claude" size="md" variant="tinted" icon="sparkles" title={t('claude.entry')} onPress={() => router.push('/claude')} />
+          <Button testID="today-say" size="md" variant="tinted" icon="mic" title={t('say.entry')} onPress={() => router.push({ pathname: '/say', params: { date } })} />
         </View>
         <View style={{ flex: 1 }}>
           <CopyDayButton date={date} />
         </View>
       </View>
+      <UsualMeal date={date} />
       <Diary day={day} date={date} />
       <View style={{ height: spacing.xl, backgroundColor: theme.background }} />
     </Screen>

@@ -35,11 +35,11 @@ const CATEGORY_SEARCH: Record<(typeof CATEGORIES)[number], string> = {
 export default function AddFood() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
-  const params = useLocalSearchParams<{ meal?: MealType; date?: string; mode?: 'log' | 'ingredient' }>();
+  const params = useLocalSearchParams<{ meal?: MealType; date?: string; mode?: 'log' | 'ingredient'; q?: string }>();
   const mode = params.mode === 'ingredient' ? 'ingredient' : 'log';
   const date = params.date ?? today();
   const [meal, setMeal] = useState<MealType>(params.meal && MEALS.includes(params.meal) ? params.meal : 'breakfast');
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(params.q ?? '');
   const [tab, setTab] = useState<Tab>('recent');
   const [history, setHistory] = useState<string[]>([]);
   const [result, setResult] = useState<SearchResult | null>(null);

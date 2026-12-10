@@ -1,6 +1,6 @@
 # Forma: testing report
 
-Date of run: 8 December 2026. All results below come from runs in this repository's build environment, a Linux container with no Mac, no iPhone and no Supabase cloud project. Section 6 covers what that means for coverage.
+Date of run: 10 December 2026. All results below come from runs in this repository's build environment, a Linux container with no Mac, no iPhone and no Supabase cloud project. Section 6 covers what that means for coverage.
 
 ## Summary
 
@@ -8,9 +8,9 @@ Date of run: 8 December 2026. All results below come from runs in this repositor
 |---|---|
 | TypeScript (`tsc --noEmit`) | ✅ no errors |
 | ESLint, including the React Compiler rules (`expo lint`) | ✅ no errors or warnings |
-| Unit tests (Jest) | ✅ **80 / 80** passed in 7 suites |
+| Unit tests (Jest) | ✅ **93 / 93** passed in 8 suites |
 | Database tests on PostgreSQL 16 with all migrations | ✅ **29 / 29** passed |
-| End-to-end journeys (Playwright, web build of the app) | ✅ **24 / 24** checks passed. The only console messages are the 404 status GitHub Pages-style hosting returns when a deep link is opened directly (the app then loads normally) |
+| End-to-end journeys (Playwright, web build of the app) | ✅ **30 / 30** checks passed. The only console messages are the 404 status GitHub Pages-style hosting returns when a deep link is opened directly (the app then loads normally) |
 | iOS native project generation (`expo prebuild -p ios`) | ✅ generated. HealthKit entitlement, usage strings and privacy manifest present |
 | Build on EAS / install on a physical iPhone | ⏳ **not run here**: needs your Apple Developer and Expo accounts (see README §4) |
 | Live USDA / Open Food Facts calls | ⏳ **not run here**: the container's network policy blocks both hosts (HTTP 403 from the proxy) |
@@ -42,7 +42,7 @@ Date of run: 8 December 2026. All results below come from runs in this repositor
 | 9 | Finish | Summary shows **1,440 kg** volume (3 × 60 × 8), 3 sets, 24 reps | ✅ |
 | 10 | Workout history | Workouts tab lists the session; the detail shows the three 60 kg × 8 sets and 1,440 kg | ✅ |
 | 11 | Record weight, charts update | Log 80.4 kg yesterday and 79.6 kg today. The trend weight updates, and both the Progress card chart and the Weight screen chart draw the new points | ✅ |
-| 12 | Add from Claude: preview | Today → Add from Claude → Copy instructions (the clipboard holds the ```forma format) → a Claude-style reply is put on the clipboard → Paste. The preview shows "Chicken kabsa (1 plate)" 650 kcal marked **Estimated by Claude**, a protein bar marked **From your label**, and "Leg day" yesterday at 18:00 for 45 min with Barbell Squat 100 kg × 5 × 2 | ✅ |
+| 12 | Add from Claude: preview | Food → Add from Claude → Copy instructions (the clipboard holds the ```forma format) → a Claude-style reply is put on the clipboard → Paste. The preview shows "Chicken kabsa (1 plate)" 650 kcal marked **Estimated by Claude**, a protein bar marked **From your label**, and "Leg day" yesterday at 18:00 for 45 min with Barbell Squat 100 kg × 5 × 2 | ✅ |
 | 13 | Add from Claude: logging | Add 3 items → Today shows consumed **1,108 kcal** (248 + 650 + 210); the food is in the diary; Workouts lists "Leg day" with **1,000 kg** volume (2 × 100 × 5) | ✅ |
 | 14 | Add from Claude: duplicate | Pasting the same reply again shows "You already added this exact block…" before anything is logged | ✅ |
 | 15 | Copy my day | Today → Copy my day: the clipboard holds "My Forma day…", **Eaten: 1,108 kcal**, and the kabsa line marked [estimate] | ✅ |
@@ -51,7 +51,13 @@ Date of run: 8 December 2026. All results below come from runs in this repositor
 | 18 | Routines and muscle map | Workouts lists "Upper/Lower: Upper A"; the muscle map shows **3** chest sets (today's 3 bench sets) | ✅ |
 | 19 | Weekly report | Progress → Weekly report shows the 7-day stats and, with too little data, explains what the check-in still needs instead of suggesting a target | ✅ |
 | 20 | Backup and restore | Profile → Backup & restore → Back up now saves a Forma JSON file with diary and workouts; "Last backup" updates; restoring that file reports **0 added, 0 updated, N already up to date** | ✅ |
-| 21 | Arabic | Profile → Preferences → العربية: the document switches to `dir="rtl"` and the UI shows Arabic | ✅ |
+| 21 | Log by sentence | Today → Say it → “yesterday dinner: chicken kabsa, 2 protein bars and falafel wrap”: dinner and yesterday are detected; kabsa (650) and 2 protein bars (420) are matched with earlier entries; “falafel wrap” is not known, so Add stays disabled until its calories (450) are entered; total **1,520**; after adding, yesterday shows consumed **1,520 kcal** | ✅ |
+| 22 | Remembered food | “falafel wrap” typed again is matched at 450 kcal | ✅ |
+| 23 | Log in one tap | Today (dinner empty) offers “Same Dinner as yesterday · 1,520 kcal”; Log adds exactly 1,520; Undo removes it again | ✅ |
+| 24 | Workout sentence | Workouts → “bench 3x10, plank 3 sets 60 sec”: bench is matched to Barbell Bench Press - Medium Grip with **60 kg from the last workout** (labelled), plank 3 × 60 sec; after adding, history shows **1,800 kg** (3 × 10 × 60) | ✅ |
+| 25 | Repeat a workout | Repeat → Leg day → “I did it already”: a Leg day dated today with 1,000 kg appears in history | ✅ |
+| 26 | Arabic | Profile → Preferences → العربية: the document switches to `dir="rtl"` and the UI shows Arabic | ✅ |
+| 27 | Arabic sentence | «تغديت كبسة دجاج وبيضتين»: lunch is detected, “كبسة دجاج” is matched with the English “Chicken kabsa” entry, and “بيضتين” (never logged) is split off as a new food, 2 × بيض | ✅ |
 
 ### Arithmetic used by the checks
 
@@ -62,7 +68,7 @@ Date of run: 8 December 2026. All results below come from runs in this repositor
 
 These checks run against the Home Screen web-app build (`npm run build:web-app`), served under `/Forma/` the way GitHub Pages serves it.
 
-## 2. Unit tests (80)
+## 2. Unit tests (93)
 
 | Suite | Tests | What it covers |
 |---|---|---|
@@ -72,6 +78,7 @@ These checks run against the Home Screen web-app build (`npm run build:web-app`)
 | `sync-and-search.test.ts` | 11 | Sync merge (last write wins, timestamps compared as instants, unsent local edits protected, server deletes), word-order-independent exercise search, parsing of Supabase email links (implicit tokens, PKCE code, expired-link errors) |
 | `backup-weekly.test.ts` | 11 | Backup files: reading, rejecting non-Forma/newer/empty files, merging without deleting (newer edit wins, rows move to this account, profile id remapped). Weekly report: counted-day rule, 7-day summary, check-in needs enough data, maintenance from intake and weight change (with the minimum-calorie floor), "on track", macros for a new target. Sets per muscle. Day summary for Claude |
 | `claude-import.test.ts` | 17 | Reading Claude replies: finding the ```forma block in a chat reply, defaults (today, meal by time of day), meal aliases incl. Arabic, items skipped with a reason (missing calories, future or invalid dates), broken blocks, detailed/compact/pound/timed sets, duplicate fingerprint, instructions document every field. Weigh-ins (lb/in converted, impossible values rejected), programs saved as routines with rep ranges, meal plans saved as estimated saved meals and replacing the previous plan; version-1 blocks unchanged. Matching exercise names to the library. Logging: foods stored as estimates (label values as user values), optional save to My foods, sync queue; a past workout stored at its own time with totals, unknown exercises created once |
+| `say-log.test.ts` | 13 | Log by sentence: amounts (digits, Arabic-Indic digits, number words, “نص”, duals such as “بيضتين”/“كوبين”, grams/ml, “a cup of”), meal and “yesterday” words, separators (commas, “and”, glued “و” split only when it helps, so “ورق عنب” stays one food), Arabic words matched to English entries, unknown foods reported instead of guessed, usual portion / counted portions / grams, saved meals; workouts (sets × reps, rep lists, kg/lb, “على 60”, timed and distance sets, Arabic gym names), library matching that prefers exercises you have done. One-tap suggestions: usual foods vs. yesterday, nothing without history |
 | `i18n.test.ts` | 7 | Every translation key used in the code exists in English and Arabic, including keys built at runtime (meals, muscles, equipment, units, …); all six Arabic plural forms; `{{placeholders}}` match; no unused strings |
 
 ## 3. Database tests (29)

@@ -157,7 +157,7 @@ Differences from the iPhone app:
 
 ## 4.6 Log by talking to Claude
 
-**Add from Claude** (Today, Workouts and Profile) lets you log food and workouts by describing them to Claude:
+**Add from Claude** (Food, Workouts and Profile) lets you log food and workouts by describing them to Claude:
 1. In Forma, tap **Copy instructions for Claude** and paste them into Claude once (a Claude Project's instructions are best, so every chat in it knows the format).
 2. Tell Claude what you ate or trained. Claude replies with a short ```` ```forma ```` block.
 3. Copy the reply, tap **Paste Claude's reply** in Forma, check the preview, and tap **Add**.
@@ -165,6 +165,12 @@ Differences from the iPhone app:
 The same block can also carry body weight and measurements, a workout program (saved as one routine per training day) and a meal plan (each meal saved for one-tap logging under **Food › Meal plan**, with a shopping list to tick off). **Copy my day** on Today copies the day's targets, food, training, water and weight as text, so Claude can answer with your real numbers.
 
 Nothing is logged until you confirm. Calories and macros Claude gives are its estimates, so they are stored and shown as **Estimated by Claude**; values you gave Claude from a label are stored as your own values. Exercise names are matched to the library, and the preview shows the match. Pasting the same block twice shows a warning. The format and its rules live in `src/features/claudeImport.ts`.
+
+## 4.6.1 Log by sentence and one-tap logging (no Claude, no internet)
+
+- **Say it** (Today and Workouts): type, or dictate with the keyboard microphone, something like “بيضتين وتوست وقهوة”, “تغديت كبسة صحن”, “200g rice” or “بنش 3×10 على 60 وسكوات 4×8 على 80”. Forma reads amounts (numbers, Arabic number words, duals such as “بيضتين”, grams/ml, cups and plates), the meal and “yesterday”, matches each food with what you logged or saved before and uses **your own portion and values**, and shows the result before anything is saved. A food it hasn't seen yet is listed as “not in your foods yet”: enter its calories once (optionally remember it in My foods) or search the food database instead. Training lines become one finished workout; when no weight is said, the last weight you used for that exercise is filled in and labelled. All of this runs on the phone (`src/features/sayLog.ts`, `src/app/say.tsx`).
+- **Log in one tap** (Today): for a meal that is still empty, Forma offers “Your usual breakfast” (foods you had at that meal on at least half of the logged days in the last 4 weeks) and “Same as yesterday / last time”, copied from your own past entries, with undo.
+- **Repeat a workout** (Workouts): start a recent workout again with the same sets, or log it as already done today if you trained without tracking it.
 
 ## 4.7 Backup, weekly report, muscle map
 
@@ -206,7 +212,7 @@ docs/               testing report, API keys, screenshots
 
 | Command | What it covers |
 |---|---|
-| `npm test` | 80 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, Claude replies, backup, weekly check-in, translation coverage |
+| `npm test` | 93 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, Claude replies, log by sentence, one-tap suggestions, backup, weekly check-in, translation coverage |
 | `npm run db:test` | 29 PostgreSQL tests: RLS isolation between users, storage policies, constraints, last-write-wins, account deletion |
 | `npm run e2e -- http://localhost:8089` (after `npm run export:web` and `node e2e/serve.mjs dist-web 8089`) | 24 end-to-end checks of the brief's journeys, Add from Claude, meal plans, weekly report and backup |
 | `npm run typecheck`, `npm run lint` | TypeScript and ESLint, including the React Compiler rules |
