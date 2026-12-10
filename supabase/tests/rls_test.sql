@@ -184,12 +184,72 @@ begin
   end;
 end $$;
 
+-- ---------- Claude connector keys ----------
+reset role;
+select pg_temp.as_user('aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.connector_tokens (token_hash, label, timezone) values (repeat('a', 64), 'Claude', 'Asia/Riyadh');
+select pg_temp.check((select user_id from public.connector_tokens) = 'aaaaaaaa-0000-0000-0000-000000000001', 'connector key defaults to the signed-in owner');
+do $$
+begin
+  begin
+    insert into public.connector_tokens (user_id, token_hash) values ('bbbbbbbb-0000-0000-0000-000000000002', repeat('b', 64));
+    raise exception 'FAIL: A made a key for B';
+  exception when insufficient_privilege then raise notice 'PASS: nobody can make a connector key for another user';
+  end;
+  begin
+    update public.connector_tokens set token_hash = repeat('c', 64);
+    raise exception 'FAIL: A changed a key hash';
+  exception when insufficient_privilege then raise notice 'PASS: a key hash can never be changed';
+  end;
+  begin
+    insert into public.connector_tokens (token_hash) values ('not-a-hash');
+    raise exception 'FAIL: stored a plain key';
+  exception when check_violation then raise notice 'PASS: only SHA-256 hashes are stored';
+  end;
+end $$;
+update public.connector_tokens set revoked_at = now();
+select pg_temp.check((select revoked_at is not null from public.connector_tokens), 'owner can revoke a connector key');
+insert into public.connector_tokens (token_hash) select lpad(to_hex(g), 64, '0') from generate_series(1, 5) g;
+do $$
+begin
+  begin
+    insert into public.connector_tokens (token_hash) values (repeat('d', 64));
+    raise exception 'FAIL: sixth active key allowed';
+  exception when check_violation then raise notice 'PASS: at most 5 active connector keys';
+  end;
+end $$;
+reset role;
+select pg_temp.as_user('bbbbbbbb-0000-0000-0000-000000000002');
+select pg_temp.check((select count(*) from public.connector_tokens) = 0, 'B cannot see A connector keys');
+do $$
+declare n int;
+begin
+  update public.connector_tokens set revoked_at = null;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: B un-revoked A key'; end if;
+  delete from public.connector_tokens;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: B deleted A keys'; end if;
+  raise notice 'PASS: B cannot change or delete A connector keys';
+end $$;
+reset role;
+set role anon;
+do $$
+begin
+  begin
+    perform 1 from public.connector_tokens;
+    raise exception 'FAIL: anon read connector_tokens';
+  exception when insufficient_privilege then raise notice 'PASS: anonymous clients cannot read connector keys';
+  end;
+end $$;
+
 -- ---------- Cascades ----------
 reset role;
 delete from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001';
 select pg_temp.check((select count(*) from public.food_entries where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0
   and (select count(*) from public.workout_sets where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0
-  and (select count(*) from public.user_profiles where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0,
+  and (select count(*) from public.user_profiles where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0
+  and (select count(*) from public.connector_tokens where user_id = 'aaaaaaaa-0000-0000-0000-000000000001') = 0,
   'deleting an account removes all of its data');
 
 \echo 'ALL DATABASE TESTS PASSED'

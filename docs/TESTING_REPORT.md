@@ -8,13 +8,14 @@ Date of run: 10 December 2026. All results below come from runs in this reposito
 |---|---|
 | TypeScript (`tsc --noEmit`) | ✅ no errors |
 | ESLint, including the React Compiler rules (`expo lint`) | ✅ no errors or warnings |
-| Unit tests (Jest) | ✅ **93 / 93** passed in 8 suites |
-| Database tests on PostgreSQL 16 with all migrations | ✅ **29 / 29** passed |
-| End-to-end journeys (Playwright, web build of the app) | ✅ **30 / 30** checks passed. The only console messages are the 404 status GitHub Pages-style hosting returns when a deep link is opened directly (the app then loads normally) |
+| Unit tests (Jest) | ✅ **105 / 105** passed in 9 suites |
+| Database tests on PostgreSQL 16 with all migrations | ✅ **38 / 38** passed |
+| End-to-end journeys (Playwright, web build of the app) | ✅ **31 / 31** checks passed. The only console messages are the 404 status GitHub Pages-style hosting returns when a deep link is opened directly (the app then loads normally) |
 | iOS native project generation (`expo prebuild -p ios`) | ✅ generated. HealthKit entitlement, usage strings and privacy manifest present |
 | Build on EAS / install on a physical iPhone | ⏳ **not run here**: needs your Apple Developer and Expo accounts (see README §4) |
 | Live USDA / Open Food Facts calls | ⏳ **not run here**: the container's network policy blocks both hosts (HTTP 403 from the proxy) |
 | Real Supabase sign-up / email confirmation | ⏳ **not run here**: no Supabase project exists for this build |
+| Claude connector against a deployed project and the Claude app | ⏳ **not run here**: needs your Supabase project. The connector logic is unit-tested, and the rows it writes were inserted into PostgreSQL with every migration and constraint applied |
 
 ## 1. Critical journeys (end to end)
 
@@ -58,6 +59,7 @@ Date of run: 10 December 2026. All results below come from runs in this reposito
 | 25 | Repeat a workout | Repeat → Leg day → “I did it already”: a Leg day dated today with 1,000 kg appears in history | ✅ |
 | 26 | Arabic | Profile → Preferences → العربية: the document switches to `dir="rtl"` and the UI shows Arabic | ✅ |
 | 27 | Arabic sentence | «تغديت كبسة دجاج وبيضتين»: lunch is detected, “كبسة دجاج” is matched with the English “Chicken kabsa” entry, and “بيضتين” (never logged) is split off as a new food, 2 × بيض | ✅ |
+| 28 | Claude connector screen | Profile → Claude connector: without a private cloud in this build, the screen explains what is needed and offers no key button | ✅ |
 
 ### Arithmetic used by the checks
 
@@ -68,7 +70,7 @@ Date of run: 10 December 2026. All results below come from runs in this reposito
 
 These checks run against the Home Screen web-app build (`npm run build:web-app`), served under `/Forma/` the way GitHub Pages serves it.
 
-## 2. Unit tests (93)
+## 2. Unit tests (105)
 
 | Suite | Tests | What it covers |
 |---|---|---|
@@ -79,9 +81,10 @@ These checks run against the Home Screen web-app build (`npm run build:web-app`)
 | `backup-weekly.test.ts` | 11 | Backup files: reading, rejecting non-Forma/newer/empty files, merging without deleting (newer edit wins, rows move to this account, profile id remapped). Weekly report: counted-day rule, 7-day summary, check-in needs enough data, maintenance from intake and weight change (with the minimum-calorie floor), "on track", macros for a new target. Sets per muscle. Day summary for Claude |
 | `claude-import.test.ts` | 17 | Reading Claude replies: finding the ```forma block in a chat reply, defaults (today, meal by time of day), meal aliases incl. Arabic, items skipped with a reason (missing calories, future or invalid dates), broken blocks, detailed/compact/pound/timed sets, duplicate fingerprint, instructions document every field. Weigh-ins (lb/in converted, impossible values rejected), programs saved as routines with rep ranges, meal plans saved as estimated saved meals and replacing the previous plan; version-1 blocks unchanged. Matching exercise names to the library. Logging: foods stored as estimates (label values as user values), optional save to My foods, sync queue; a past workout stored at its own time with totals, unknown exercises created once |
 | `say-log.test.ts` | 13 | Log by sentence: amounts (digits, Arabic-Indic digits, number words, “نص”, duals such as “بيضتين”/“كوبين”, grams/ml, “a cup of”), meal and “yesterday” words, separators (commas, “and”, glued “و” split only when it helps, so “ورق عنب” stays one food), Arabic words matched to English entries, unknown foods reported instead of guessed, usual portion / counted portions / grams, saved meals; workouts (sets × reps, rep lists, kg/lb, “على 60”, timed and distance sets, Arabic gym names), library matching that prefers exercises you have done. One-tap suggestions: usual foods vs. yesterday, nothing without history |
+| `claude-connector.test.ts` | 12 | Claude connector (MCP): initialize/version negotiation, tools list, notifications and batches, unknown methods. Owner's time zone for “today”, meals and workout times. Reading only the owner's rows (another user's goal, foods, entries and custom exercises are invisible). `log_food` stores Claude's values as estimates, label values as user values, and `copy_of` reuses the user's own food/entry with servings. Bad input (missing or impossible calories, future dates, unknown meals, another user's food) saves nothing. `log_workout` library matching (everyday names, exercises done before), custom exercises, totals, and personal records identical to the app's rule. Weight change, water totals, undo limited to own entries. Connector key format |
 | `i18n.test.ts` | 7 | Every translation key used in the code exists in English and Arabic, including keys built at runtime (meals, muscles, equipment, units, …); all six Arabic plural forms; `{{placeholders}}` match; no unused strings |
 
-## 3. Database tests (29)
+## 3. Database tests (38)
 
 **Script:** `supabase/tests/rls_test.sql`, run by `npm run db:test`. It starts PostgreSQL 16, applies stubs for Supabase's `auth`/`storage` schemas, then applies every migration and runs the tests as two different users.
 
@@ -99,7 +102,12 @@ These checks run against the Home Screen web-app build (`npm run build:web-app`)
 - **Sync semantics:**
   - A retried upsert does not create duplicates.
   - A stale write is ignored (last write wins).
-- **Account deletion:** deleting an account removes all of that user's data.
+- **Claude connector keys:**
+  - A new key belongs to the signed-in user, and nobody can create one for someone else.
+  - Only 64-character SHA-256 hashes are accepted; a hash can never be edited.
+  - The owner can revoke a key. At most 5 can be active.
+  - Another user cannot see, revoke or delete them, and anonymous clients cannot read them.
+- **Account deletion:** deleting an account removes all of that user's data, connector keys included.
 
 ## 4. Bugs found by this round of testing (all fixed)
 

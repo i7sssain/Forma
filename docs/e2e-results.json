@@ -1,156 +1,161 @@
 {
   "base": "http://localhost:8090/Forma",
-  "ranAt": "2026-12-10T05:21:48.775Z",
+  "ranAt": "2026-12-10T05:36:47.956Z",
   "results": [
     {
       "name": "cold start shows Welcome",
       "ok": true,
-      "ms": 1049
+      "ms": 1108
     },
     {
       "name": "continue on this device → onboarding",
       "ok": true,
-      "ms": 385
+      "ms": 389
     },
     {
       "name": "onboarding computes targets with Mifflin-St Jeor",
       "ok": true,
-      "ms": 34790
+      "ms": 34815
     },
     {
       "name": "set 2000 kcal in Profile › Nutrition targets",
       "ok": true,
-      "ms": 3430
+      "ms": 3427
     },
     {
       "name": "search returns the USDA result, labelled with its source",
       "ok": true,
-      "ms": 1410
+      "ms": 1420
     },
     {
       "name": "150 g recalculates to 247.5 kcal / 46.5 P / 0 C / 5.4 F",
       "ok": true,
-      "ms": 2000
+      "ms": 1971
     },
     {
       "name": "Today shows consumed 248 kcal and 1,752 remaining",
       "ok": true,
-      "ms": 70
+      "ms": 47
     },
     {
       "name": "entry is in the Lunch section of the diary",
       "ok": true,
-      "ms": 507
+      "ms": 483
     },
     {
       "name": "entry persists after the app is reopened",
       "ok": true,
-      "ms": 1378
+      "ms": 1324
     },
     {
       "name": "start an empty workout and add bench press",
       "ok": true,
-      "ms": 2059
+      "ms": 2019
     },
     {
       "name": "log 3 × 8 @ 60 kg and complete each set",
       "ok": true,
-      "ms": 2713
+      "ms": 2623
     },
     {
       "name": "finish shows the summary with 1,440 kg volume",
       "ok": true,
-      "ms": 636
+      "ms": 644
     },
     {
       "name": "workout history lists the session with its sets",
       "ok": true,
-      "ms": 1382
+      "ms": 1423
     },
     {
       "name": "record two weigh-ins and see the chart and trend update",
       "ok": true,
-      "ms": 4899
+      "ms": 4920
     },
     {
       "name": "copy instructions, paste a Claude reply and see an honest preview",
       "ok": true,
-      "ms": 1986
+      "ms": 2016
     },
     {
       "name": "adding logs 860 kcal more and the workout on its own day",
       "ok": true,
-      "ms": 1907
+      "ms": 1926
     },
     {
       "name": "pasting the same reply again warns before logging twice",
       "ok": true,
-      "ms": 1053
+      "ms": 1049
     },
     {
       "name": "\"Copy my day\" puts a summary of the real numbers on the clipboard",
       "ok": true,
-      "ms": 780
+      "ms": 748
     },
     {
       "name": "a reply with weight, a program and a meal plan is previewed and added",
       "ok": true,
-      "ms": 1830
+      "ms": 1757
     },
     {
       "name": "meal plan: tick the shopping list and log a planned meal",
       "ok": true,
-      "ms": 733
+      "ms": 722
     },
     {
       "name": "program routines are on the Workouts tab and the muscle map counts this week",
       "ok": true,
-      "ms": 595
+      "ms": 579
     },
     {
       "name": "weekly report shows the week and asks for more data before suggesting a target",
       "ok": true,
-      "ms": 886
+      "ms": 887
     },
     {
       "name": "backup saves a file, and restoring it changes nothing that is already there",
       "ok": true,
-      "ms": 1864
+      "ms": 1827
+    },
+    {
+      "name": "Claude connector screen explains what it needs when this copy has no private cloud",
+      "ok": true,
+      "ms": 1383
     },
     {
       "name": "a sentence is matched with foods logged before; a new food asks for its calories once",
       "ok": true,
-      "ms": 2879
+      "ms": 2875
     },
     {
       "name": "\"falafel wrap\" is remembered next time",
       "ok": true,
-      "ms": 512
+      "ms": 518
     },
     {
       "name": "today offers \"same dinner as yesterday\" and logs it in one tap, with undo",
       "ok": true,
-      "ms": 1097
+      "ms": 1099
     },
     {
       "name": "a workout sentence uses the library and the last weight when none is said",
       "ok": true,
-      "ms": 2003
+      "ms": 2022
     },
     {
       "name": "repeat a past workout as already done today",
       "ok": true,
-      "ms": 1058
+      "ms": 1074
     },
     {
       "name": "switching to Arabic renders RTL UI",
       "ok": true,
-      "ms": 5285
+      "ms": 5277
     },
     {
       "name": "Arabic sentence: «تغديت كبسة دجاج وبيضتين» finds the English entries and counts two",
       "ok": true,
-      "ms": 1933
+      "ms": 1888
     }
   ],
   "consoleErrors": [

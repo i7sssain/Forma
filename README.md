@@ -69,9 +69,12 @@ You can skip this section to run Forma in on-device mode (no accounts, no sync).
    npx supabase secrets set USDA_API_KEY=your-usda-key
    npx supabase functions deploy food-search
    npx supabase functions deploy delete-account
+   npx supabase functions deploy claude-mcp --no-verify-jwt
    ```
    - `food-search` keeps the USDA key on the server. It only answers signed-in users (`verify_jwt = true`).
    - `delete-account` deletes the caller's data, photos and auth user. It uses the service role that Supabase injects into functions, which never leaves the server.
+   - `claude-mcp` is the Claude connector (§4.6.2). It checks a Forma connector key itself, so it is deployed without the JWT check.
+   - Without `USDA_API_KEY`, `food-search` uses USDA's shared, rate-limited `DEMO_KEY`.
 4. **Authentication → URL Configuration**: set **Site URL** to `forma://` and add `forma://auth-callback` to **Redirect URLs**. The links in sign-up confirmation and password-reset emails open the app there.
 5. Optional: run the database tests locally (needs PostgreSQL 16 binaries) with `npm run db:test`.
 
@@ -166,6 +169,42 @@ The same block can also carry body weight and measurements, a workout program (s
 
 Nothing is logged until you confirm. Calories and macros Claude gives are its estimates, so they are stored and shown as **Estimated by Claude**; values you gave Claude from a label are stored as your own values. Exercise names are matched to the library, and the preview shows the match. Pasting the same block twice shows a warning. The format and its rules live in `src/features/claudeImport.ts`.
 
+## 4.6.2 Claude connector (Claude logs straight into Forma)
+
+With the connector, any Claude chat (claude.ai or the Claude iPhone app) can read your day and log food, workouts, weight and water directly. There is no copying and pasting. Ask “how many calories do I have left?” or say “تغديت كبسة دجاج”.
+
+How it works:
+- The `claude-mcp` Edge Function (`supabase/functions/claude-mcp`) is a small MCP server. Its logic is `supabase/functions/_shared/connector.ts`, which is pure TypeScript and unit-tested.
+- Its tools are `get_day`, `get_summary`, `find_my_foods`, `log_food`, `log_workout`, `log_weight`, `log_water` and `delete_entry`.
+- Claude reaches it over the internet, so the connector works on your cloud data. This needs a Supabase project (§3) and a cloud account in the app. Creating the account uploads what is on the phone, and the app then keeps syncing.
+
+Data rules:
+- Claude's nutrition numbers are saved as **estimates** unless they come from a label.
+- `find_my_foods` lets Claude reuse your own saved values instead of guessing.
+- Workouts get the same totals and personal-record rules as the app.
+- There is no tool that changes the calorie target.
+
+Security:
+- In Forma, **Profile › Claude connector › Make a connector key** shows the key once. Only its SHA-256 is stored (`connector_tokens`, owner-only RLS).
+- The function refuses missing, wrong or revoked keys.
+- Every query is filtered to the key owner's `user_id`.
+- Revoking a key on the same screen disconnects Claude immediately. You can have at most 5 active keys.
+
+Connect it in Claude:
+1. On claude.ai, go to **Settings › Connectors › Add custom connector**.
+2. Name it Forma and paste the server URL `https://YOUR-PROJECT.supabase.co/functions/v1/claude-mcp`.
+3. Choose API key (Bearer) and paste the connector key.
+4. Turn Forma on in a chat's tools menu.
+
+Custom connectors are available on Claude's Free plan (one connector) and on paid plans.
+
+For the web app, set the repository variables `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (GitHub › Settings › Secrets and variables › Actions › Variables). The publish workflow builds them in. They are public values.
+
+For a personal project:
+- Turn off **Confirm email** (or set the Site URL to the web app address) before creating your account.
+- After that, turn off new sign-ups under **Authentication › Providers**.
+- Supabase pauses free projects after a week without any activity. Using the app or the connector counts as activity; a paused project is resumed from the dashboard.
+
 ## 4.6.1 Log by sentence and one-tap logging (no Claude, no internet)
 
 - **Say it** (Today and Workouts): type, or dictate with the keyboard microphone, something like “بيضتين وتوست وقهوة”, “تغديت كبسة صحن”, “200g rice” or “بنش 3×10 على 60 وسكوات 4×8 على 80”. Forma reads amounts (numbers, Arabic number words, duals such as “بيضتين”, grams/ml, cups and plates), the meal and “yesterday”, matches each food with what you logged or saved before and uses **your own portion and values**, and shows the result before anything is saved. A food it hasn't seen yet is listed as “not in your foods yet”: enter its calories once (optionally remember it in My foods) or search the food database instead. Training lines become one finished workout; when no weight is said, the last weight you used for that exercise is filled in and labelled. All of this runs on the phone (`src/features/sayLog.ts`, `src/app/say.tsx`).
@@ -212,7 +251,7 @@ docs/               testing report, API keys, screenshots
 
 | Command | What it covers |
 |---|---|
-| `npm test` | 93 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, Claude replies, log by sentence, one-tap suggestions, backup, weekly check-in, translation coverage |
+| `npm test` | 105 unit tests: nutrition maths, goals, units, stats, training/PRs, sync merge, search, auth links, Claude replies, log by sentence, one-tap suggestions, the Claude connector, backup, weekly check-in, translation coverage |
 | `npm run db:test` | 29 PostgreSQL tests: RLS isolation between users, storage policies, constraints, last-write-wins, account deletion |
 | `npm run e2e -- http://localhost:8089` (after `npm run export:web` and `node e2e/serve.mjs dist-web 8089`) | 24 end-to-end checks of the brief's journeys, Add from Claude, meal plans, weekly report and backup |
 | `npm run typecheck`, `npm run lint` | TypeScript and ESLint, including the React Compiler rules |

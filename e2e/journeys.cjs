@@ -403,6 +403,13 @@ async function tabTo(label) {
       await shot('20-backup');
       fs.unlinkSync(file);
     });
+    await check('Claude connector screen explains what it needs when this copy has no private cloud', async () => {
+      await tabTo('Profile');
+      await tap('row-connector');
+      await tid('connector-not-configured').waitFor();
+      if (await tid('connector-make-key').isVisible().catch(() => false)) throw new Error('key button shown without a cloud');
+      await shot('25-connector-not-set-up');
+    });
 
     console.log('Journey 8 — log by sentence, one-tap usual meal, repeat a workout');
     await check('a sentence is matched with foods logged before; a new food asks for its calories once', async () => {

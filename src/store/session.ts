@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
@@ -104,7 +105,11 @@ export async function signUp(email: string, password: string): Promise<'signed_i
 }
 
 /** Where Supabase email links (confirm sign-up, reset password) return. Listed in supabase/config.toml. */
-export const AUTH_REDIRECT_URL = 'forma://auth-callback';
+// On the web app the links come back to the site itself (e.g. https://…/Forma/auth-callback).
+export const AUTH_REDIRECT_URL =
+  Platform.OS === 'web' && typeof window !== 'undefined'
+    ? `${window.location.origin}${process.env.EXPO_BASE_URL ?? ''}/auth-callback`
+    : 'forma://auth-callback';
 
 export async function resetPassword(email: string) {
   if (!supabase) throw new AuthError('auth.errors.notConfigured');

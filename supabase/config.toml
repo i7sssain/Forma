@@ -25,3 +25,8 @@ verify_jwt = true
 
 [functions.delete-account]
 verify_jwt = true
+
+# Claude connector: Claude sends a Forma connector key (checked inside the function), not a
+# Supabase session, so the gateway's JWT check is off for this function only.
+[functions.claude-mcp]
+verify_jwt = false

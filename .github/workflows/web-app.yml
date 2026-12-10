@@ -37,6 +37,12 @@ jobs:
         run: command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
 
       - name: Build web app
+        # Optional private cloud (needed for the Claude connector). These are public values
+        # (the project URL and its publishable key; Row Level Security protects the data), kept as
+        # repository variables. Without them the app keeps all data on the phone.
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/build-web-app.mjs dist-web /Forma
 
       - name: Publish to the gh-pages branch

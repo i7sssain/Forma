@@ -25,6 +25,7 @@
     "node_modules",
     "supabase/functions/food-search",
     "supabase/functions/delete-account",
+    "supabase/functions/claude-mcp",
     "e2e"
   ]
 }

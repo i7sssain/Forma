@@ -130,6 +130,7 @@ export default function RootLayout() {
               <Stack.Screen name="settings/privacy" options={{ title: t('settings.privacy') }} />
               <Stack.Screen name="settings/export" options={{ title: t('settings.exportData') }} />
               <Stack.Screen name="settings/backup" options={{ title: t('backup.title') }} />
+              <Stack.Screen name="settings/claude-connector" options={{ title: t('connector.title') }} />
               <Stack.Screen name="sign-in-upgrade" options={{ ...modal, title: t('auth.createAccount') }} />
             </Stack.Protected>
             {/* Email links (confirm sign-up, reset password) work in every state. */}

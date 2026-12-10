@@ -16,8 +16,9 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  const apiKey = Deno.env.get('USDA_API_KEY');
-  if (!apiKey) return json({ error: 'usda_key_missing' }, 500);
+  // USDA's shared DEMO_KEY works without sign-up but is rate limited (about 30 searches an hour);
+  // set a free personal key for normal use.
+  const apiKey = Deno.env.get('USDA_API_KEY') || 'DEMO_KEY';
 
   let payload: { query?: string; page?: number; barcode?: string };
   try {
